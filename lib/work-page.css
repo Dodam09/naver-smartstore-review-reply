@@ -1,0 +1,247 @@
+/* Wide work tabs (select.html / inquiry-select.html). Load after inline <style>. */
+body.ss-work {
+  --accent: var(--ss-green);
+  --accent-hover: var(--ss-green-hover);
+  --accent-strong: var(--ss-green-strong);
+  --accent-soft: var(--ss-green-soft);
+  --accent-line: var(--ss-green-line);
+  --accent-ring: rgba(3, 199, 90, 0.18);
+  color: var(--ss-ink);
+  background: var(--ss-bg);
+}
+
+body.ss-work.theme-inquiry {
+  --accent: var(--ss-blue);
+  --accent-hover: var(--ss-blue-hover);
+  --accent-strong: var(--ss-blue-strong);
+  --accent-soft: var(--ss-blue-soft);
+  --accent-line: var(--ss-blue-line);
+  --accent-ring: rgba(37, 99, 235, 0.18);
+}
+
+/* Header */
+body.ss-work .header {
+  border-bottom: 1px solid var(--ss-line);
+  box-shadow: none;
+}
+body.ss-work .header h1 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: var(--ss-ink);
+}
+body.ss-work .header .sub {
+  color: var(--ss-muted);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+body.ss-work .tab {
+  font-size: 14px;
+  padding: 10px 16px;
+  color: var(--ss-muted);
+  border-radius: 8px 8px 0 0;
+}
+body.ss-work .tab:hover:not(.locked) {
+  color: var(--ss-ink-2);
+  background: var(--ss-surface-2);
+}
+body.ss-work .tab.active {
+  color: var(--accent-strong);
+  background: transparent;
+  border-bottom-color: var(--accent);
+}
+body.ss-work .tab.active .badge {
+  background: var(--accent);
+}
+
+body.ss-work .usage-notice.warn,
+body.ss-work .usage-notice.error {
+  padding: 8px 12px;
+  border-radius: var(--ss-radius-sm);
+  font-weight: 600;
+}
+body.ss-work .usage-notice.error {
+  background: var(--ss-danger-soft);
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+/* Side rail */
+body.ss-work .side {
+  border-left: 1px solid var(--ss-line);
+  gap: 14px;
+}
+body.ss-work .stat-box {
+  background: var(--ss-surface-2);
+  border: 1px solid var(--ss-line);
+  border-radius: var(--ss-radius);
+  padding: 10px 12px;
+}
+body.ss-work .stat-box .label {
+  color: var(--ss-muted);
+  font-weight: 600;
+}
+body.ss-work .stat-box .value {
+  color: var(--ss-ink);
+  font-variant-numeric: tabular-nums;
+}
+body.ss-work .stat-box.selected .value {
+  color: var(--accent-strong);
+}
+body.ss-work .toolbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+body.ss-work .toolbar .search {
+  grid-column: 1 / -1;
+}
+body.ss-work .toolbar button {
+  padding: 9px 10px;
+  font-size: 13px;
+}
+body.ss-work .search {
+  border: 1px solid var(--ss-line-strong);
+  padding: 10px 14px;
+}
+body.ss-work .search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* Buttons: one filled primary per area, everything else quiet */
+body.ss-work button {
+  border-radius: var(--ss-radius);
+}
+body.ss-work button.secondary,
+body.ss-work .side button.secondary {
+  background: var(--ss-surface);
+  color: var(--ss-ink-2);
+  border: 1px solid var(--ss-line-strong);
+}
+body.ss-work button.secondary:hover:not(:disabled) {
+  background: var(--ss-surface-2);
+  border-color: var(--ss-faint);
+}
+body.ss-work button.primary,
+body.ss-work .side button.primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: var(--ss-shadow-1);
+}
+body.ss-work button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+body.ss-work button.primary:disabled {
+  background: var(--ss-line-strong);
+  color: #fff;
+  box-shadow: none;
+}
+body.ss-work button.submit-bulk,
+body.ss-work .side button.submit-bulk {
+  background: var(--ss-surface);
+  color: var(--ss-warn);
+  border: 1px solid var(--ss-warn-line);
+  font-weight: 700;
+}
+body.ss-work button.submit-bulk:hover:not(:disabled) {
+  background: var(--ss-warn-soft);
+}
+body.ss-work button.stop,
+body.ss-work .side button.stop {
+  border-width: 1px;
+}
+
+/* Banners & progress */
+body.ss-work .banner,
+body.ss-work .gen-progress {
+  border-radius: var(--ss-radius);
+  font-size: 13px;
+}
+body.ss-work .gen-progress {
+  background: var(--ss-surface-2);
+  border: 1px solid var(--ss-line);
+}
+body.ss-work .gen-progress-top .count {
+  color: var(--accent-strong);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+body.ss-work .gen-progress-track {
+  height: 8px;
+  background: var(--ss-line);
+}
+body.ss-work .gen-progress-fill {
+  background: var(--accent);
+}
+
+/* Cards */
+body.ss-work .main {
+  padding: 16px 24px 32px;
+}
+body.ss-work .card {
+  border: 1px solid var(--ss-line);
+  border-radius: var(--ss-radius-lg);
+  box-shadow: var(--ss-shadow-1);
+  padding: 16px 18px;
+  margin-bottom: 10px;
+}
+body.ss-work .card.selectable:hover {
+  border-color: var(--ss-line-strong);
+  box-shadow: var(--ss-shadow-2);
+}
+body.ss-work .card.selected {
+  border-color: var(--accent);
+  background: var(--ss-surface);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+body.ss-work .card-check {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+body.ss-work .card-id {
+  font-size: 14px;
+  color: var(--ss-muted);
+  font-variant-numeric: tabular-nums;
+}
+body.ss-work .card-content {
+  color: var(--ss-ink);
+}
+body.ss-work .review-box {
+  background: var(--ss-surface-2);
+  border: 1px solid var(--ss-line);
+  color: var(--ss-ink-2);
+}
+body.ss-work .reply-input {
+  field-sizing: content;
+  min-height: 132px;
+  max-height: 480px;
+  border: 1px solid var(--ss-line-strong);
+  color: var(--ss-ink);
+}
+body.ss-work .reply-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+body.ss-work .reply-input:disabled {
+  background: var(--ss-surface-2);
+  color: var(--ss-muted);
+}
+body.ss-work .card.review-card.submitted {
+  border-color: var(--ss-line);
+  background: var(--ss-surface-2);
+  opacity: 1;
+}
+body.ss-work .char-count {
+  color: var(--ss-faint);
+  font-variant-numeric: tabular-nums;
+}
+body.ss-work .empty {
+  color: var(--ss-muted);
+  font-size: 15px;
+}
+body.ss-work .footer-review .summary {
+  background: var(--ss-surface-2);
+  border: 1px solid var(--ss-line);
+  color: var(--ss-ink-2);
+}

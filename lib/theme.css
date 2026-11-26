@@ -1,0 +1,104 @@
+/* Shared design tokens + base polish. Load after each page's inline <style>. */
+:root {
+  --ss-font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
+    "Segoe UI", sans-serif;
+
+  --ss-ink: #0f172a;
+  --ss-ink-2: #334155;
+  --ss-muted: #64748b;
+  --ss-faint: #94a3b8;
+  --ss-line: #e2e8f0;
+  --ss-line-strong: #cbd5e1;
+  --ss-bg: #f5f7fa;
+  --ss-surface: #ffffff;
+  --ss-surface-2: #f8fafc;
+
+  --ss-green: #03c75a;
+  --ss-green-hover: #02b350;
+  --ss-green-strong: #047857;
+  --ss-green-soft: #f0fdf4;
+  --ss-green-line: #bbf7d0;
+
+  --ss-blue: #2563eb;
+  --ss-blue-hover: #1d4ed8;
+  --ss-blue-strong: #1e40af;
+  --ss-blue-soft: #eff6ff;
+  --ss-blue-line: #bfdbfe;
+
+  --ss-warn: #b45309;
+  --ss-warn-line: #f59e0b;
+  --ss-warn-soft: #fffbeb;
+  --ss-danger: #dc2626;
+  --ss-danger-soft: #fef2f2;
+
+  --ss-radius-sm: 8px;
+  --ss-radius: 10px;
+  --ss-radius-lg: 14px;
+  --ss-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --ss-shadow-2: 0 6px 20px rgba(15, 23, 42, 0.08);
+  --ss-focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.28);
+}
+
+body {
+  font-family: var(--ss-font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ss-line-strong) transparent;
+}
+
+::selection {
+  background: rgba(3, 199, 90, 0.2);
+}
+
+button {
+  font-family: inherit;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+    box-shadow 0.15s ease, transform 0.05s ease;
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+:where(button, a, summary, select, [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: 2px solid var(--ss-blue);
+  outline-offset: 2px;
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible {
+  outline: none;
+  border-color: var(--ss-blue);
+  box-shadow: var(--ss-focus-ring);
+}
+
+.muted-sm {
+  color: var(--ss-muted);
+  font-size: 12px;
+}
+
+.payment-row {
+  padding: 6px 0;
+  border-bottom: 1px solid #eef1f6;
+  font-size: 12px;
+}
+
+.payment-refunded {
+  color: var(--ss-warn);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -159,7 +159,10 @@
     const replyTrigger = target.closest?.('button, a, [role="button"]');
     if (!replyTrigger) return;
 
-    const label = (replyTrigger.innerText || replyTrigger.textContent || '').replace(/\s+/g, ' ').trim();
+    const tip = replyTrigger.querySelector('.ss-fill-tip');
+    let label = replyTrigger.innerText || replyTrigger.textContent || '';
+    if (tip) label = label.replace(tip.innerText || tip.textContent || '', '');
+    label = label.replace(/\s+/g, ' ').trim();
     if (/템플릿/.test(label)) return;
     if (label !== '답글' && label !== '답변') return;
 

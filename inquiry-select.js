@@ -538,7 +538,9 @@ function updateConfirmButton(filled, total) {
   els.confirmBtn.classList.remove('is-ready');
   const ready = total > 0 && filled === total;
   els.confirmBtn.disabled = !ready;
-  els.confirmBtn.textContent = '판매자센터에서 직접 올리기';
+  const empty = Math.max(0, total - filled);
+  els.confirmBtn.textContent =
+    total > 0 && empty > 0 ? `빈 답글 ${empty}건을 채우면 올릴 수 있어요` : '판매자센터에서 직접 올리기';
 }
 
 function updateReviewStatsFromUi() {

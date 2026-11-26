@@ -898,7 +898,7 @@
 
     button.select {
 
-      background: #2563eb;
+      background: var(--accent, #03c75a);
 
       padding: 14px;
 
@@ -908,9 +908,13 @@
 
     }
 
+    button.select:hover:not(:disabled) {
+      background: var(--accent-hover, #02b350);
+    }
+
     button.select.highlight {
 
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 0 0 3px var(--accent-border, #bbf7d0);
 
       animation: pulse-once 1.2s ease 2;
 
@@ -1868,6 +1872,7 @@
 
   </style>
 
+  <link rel="stylesheet" href="lib/theme.css" />
 </head>
 
 <body>
