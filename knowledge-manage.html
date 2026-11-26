@@ -9,8 +9,8 @@
     html, body { height: 100%; margin: 0; }
     body {
       font-size: 14px;
-      color: #0f172a;
-      background: #f5f7fa;
+      color: var(--ss-ink);
+      background: var(--ss-bg);
     }
     .top {
       position: sticky;
@@ -22,10 +22,10 @@
       gap: 16px;
       padding: 14px 24px;
       background: #fff;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid var(--ss-line);
     }
-    .top h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
-    .top p { margin: 3px 0 0; color: #64748b; font-size: 13px; }
+    .top h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .top p { margin: 3px 0 0; color: var(--ss-muted); font-size: 13px; }
     .top-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .page-status {
       position: sticky;
@@ -57,26 +57,26 @@
     .auth-banner.show { display: block; }
 
     button {
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--ss-line-strong);
       background: #fff;
-      color: #334155;
+      color: var(--ss-ink-2);
       border-radius: 10px;
       padding: 9px 14px;
       font: inherit;
       font-weight: 700;
       cursor: pointer;
     }
-    button:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
-    button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
-    button.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
-    button.ghost { border-color: transparent; background: transparent; color: #64748b; }
-    button.ghost:hover:not(:disabled) { background: #f1f5f9; border-color: transparent; color: #334155; }
+    button:hover:not(:disabled) { background: var(--ss-surface-2); border-color: var(--ss-faint); }
+    button.primary { background: var(--ss-green); border-color: var(--ss-green); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--ss-green-hover); border-color: var(--ss-green-hover); }
+    button.ghost { border-color: transparent; background: transparent; color: var(--ss-muted); }
+    button.ghost:hover:not(:disabled) { background: var(--ss-line-2); border-color: transparent; color: var(--ss-ink-2); }
     button.danger-link {
       border: 0; background: none; padding: 9px 4px; color: #b91c1c; font-weight: 600;
     }
     button.danger-link:hover:not(:disabled) { background: none; text-decoration: underline; }
     button.link {
-      border: 0; background: none; padding: 0; color: #2563eb; font-size: 12px; font-weight: 700;
+      border: 0; background: none; padding: 0; color: var(--ss-green); font-size: 12px; font-weight: 700;
     }
     button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -93,15 +93,15 @@
     }
     .intro-item {
       background: #fff;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--ss-line);
       border-radius: 12px;
       padding: 12px 14px;
       font-size: 13px;
       line-height: 1.5;
-      color: #475569;
+      color: var(--ss-ink-2);
     }
-    .intro-item strong { display: block; color: #0f172a; font-size: 14px; margin-bottom: 2px; }
-    .intro-item q { color: #1d4ed8; quotes: "「" "」"; }
+    .intro-item strong { display: block; color: var(--ss-ink); font-size: 14px; margin-bottom: 2px; }
+    .intro-item q { color: var(--ss-green-hover); quotes: "「" "」"; }
 
     .wrap {
       max-width: 1120px;
@@ -119,7 +119,7 @@
     }
     .card {
       background: #fff;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--ss-line);
       border-radius: 14px;
       padding: 18px;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -131,8 +131,8 @@
       gap: 10px;
       margin-bottom: 12px;
     }
-    .card h2 { margin: 0; font-size: 16px; font-weight: 800; }
-    .card .desc { margin: 3px 0 0; color: #64748b; font-size: 12px; line-height: 1.45; }
+    .card h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .card .desc { margin: 3px 0 0; color: var(--ss-muted); font-size: 12px; line-height: 1.45; }
 
     .field { margin-top: 14px; }
     .field:first-child { margin-top: 0; }
@@ -144,19 +144,19 @@
       margin: 0 0 6px;
       font-size: 13px;
       font-weight: 700;
-      color: #334155;
+      color: var(--ss-ink-2);
     }
-    .field-label small { font-weight: 500; color: #94a3b8; font-size: 12px; }
+    .field-label small { font-weight: 500; color: var(--ss-faint); font-size: 12px; }
     input, textarea, select {
       width: 100%;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--ss-line-strong);
       border-radius: 10px;
       padding: 10px 12px;
       font: inherit;
-      color: #0f172a;
+      color: var(--ss-ink);
       background: #fff;
     }
-    input::placeholder, textarea::placeholder { color: #a3aec0; }
+    input::placeholder, textarea::placeholder { color: var(--ss-faint); }
     textarea { resize: vertical; min-height: 64px; line-height: 1.55; field-sizing: content; max-height: 360px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
     .grid-2 .field:nth-child(2) { margin-top: 0; }
@@ -170,12 +170,12 @@
       gap: 8px;
       margin-top: 18px;
       padding-top: 14px;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid var(--ss-line-2);
     }
     .actions .spacer { flex: 1; }
-    .hint { color: #64748b; font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+    .hint { color: var(--ss-muted); font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
 
-    .summary { margin: 0 0 10px; font-size: 12px; color: #64748b; }
+    .summary { margin: 0 0 10px; font-size: 12px; color: var(--ss-muted); }
     .search-row { display: flex; gap: 6px; margin-bottom: 10px; }
     .search-row input { flex: 1; }
     .search-row button { flex-shrink: 0; }
@@ -185,7 +185,7 @@
       display: block;
       width: 100%;
       text-align: left;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--ss-line);
       background: #fff;
       border-radius: 10px;
       padding: 10px 12px;
@@ -195,17 +195,17 @@
       font-weight: 400;
       color: inherit;
     }
-    .kb-product-card:hover { border-color: #94a3b8; background: #fff; }
+    .kb-product-card:hover { border-color: var(--ss-faint); background: #fff; }
     .kb-product-card.active {
-      border-color: #2563eb;
-      background: #eff6ff;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      border-color: var(--ss-green);
+      background: var(--ss-green-soft);
+      box-shadow: 0 0 0 3px rgba(3, 199, 90, 0.16);
     }
     .kb-product-name { font-weight: 700; line-height: 1.35; word-break: break-word; overflow-wrap: anywhere; }
-    .kb-product-meta { margin-top: 3px; color: #64748b; font-size: 12px; line-height: 1.4; word-break: break-word; }
+    .kb-product-meta { margin-top: 3px; color: var(--ss-muted); font-size: 12px; line-height: 1.4; word-break: break-word; }
 
-    details.more { margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px; }
-    details.more summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #64748b; }
+    details.more { margin-top: 12px; border-top: 1px solid var(--ss-line-2); padding-top: 10px; }
+    details.more summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--ss-muted); }
     details.more .grid-2 { margin-top: 8px; gap: 8px; }
     details.more input, details.more select { padding: 8px 10px; font-size: 13px; }
 
@@ -213,19 +213,52 @@
       margin-top: 14px;
       padding: 14px;
       border-radius: 12px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--ss-surface-2);
+      border: 1px solid var(--ss-line);
     }
     #knowledgeDetailCard .actions { margin-top: 12px; padding-top: 0; border-top: 0; flex-wrap: wrap; }
     .pager { display: none; }
+
+    /* 1.5 redesign */
+    .top { padding: 14px 28px; }
+    .top-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .top h1 { font-size: 18px; font-weight: 700; }
+    .page-status { top: 61px; padding: 10px 28px; border-bottom: 0; background: var(--ss-green-soft); color: var(--ss-green-strong); }
+    .page-status.error { background: var(--ss-danger-soft); color: var(--ss-danger-strong); }
+    .auth-banner { width: calc(100% - 48px); border: 0; background: var(--ss-warn-soft); color: var(--ss-warn); }
+    button { border: 0; background: var(--ss-surface); color: var(--ss-ink-2); box-shadow: var(--ss-shadow-1); font-weight: 600; border-radius: var(--ss-radius-sm); height: 38px; padding: 0 14px; }
+    button:hover:not(:disabled) { background: var(--ss-surface-2); color: var(--ss-ink); }
+    button.primary { background: var(--ss-green); color: #fff; box-shadow: none; }
+    button.primary:hover:not(:disabled) { background: var(--ss-green-hover); color: #fff; }
+    button.ghost { background: transparent; box-shadow: none; color: var(--ss-muted); }
+    button.danger-link { height: auto; box-shadow: none; color: var(--ss-danger); }
+    button.link { height: auto; box-shadow: none; color: var(--ss-green-strong); margin-left: auto; }
+    .intro-item, .card { border: 0; box-shadow: var(--ss-shadow-1); }
+    .intro-item q { color: var(--ss-green-strong); }
+    .card h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+    .field-label { justify-content: flex-start; gap: 6px; font-weight: 600; color: var(--ss-ink-2); }
+    .field-label small { color: var(--ss-faint); font-weight: 500; }
+    input, select { height: 42px; padding: 0 12px; }
+    input[type="date"] { padding: 0 10px; }
+    textarea[rows="1"] { min-height: 42px; height: 42px; padding-top: 10px; padding-bottom: 10px; }
+    input, textarea, select { border-color: var(--ss-line-strong); border-radius: var(--ss-radius-sm); }
+    .actions { border-top-color: var(--ss-line-2); }
+    .kb-product-card { border: 0; box-shadow: inset 0 0 0 1px var(--ss-line); height: auto; padding: 10px 12px; }
+    .kb-product-card:hover { box-shadow: inset 0 0 0 1px var(--ss-line-strong); }
+    .kb-product-card.active { background: var(--ss-green-soft); box-shadow: inset 0 0 0 1.5px var(--ss-green); }
+    #knowledgeDetailCard { border: 0; background: var(--ss-surface-2); box-shadow: inset 0 0 0 1px var(--ss-line-2); }
+    details.more { border-top-color: var(--ss-line-2); }
   </style>
   <link rel="stylesheet" href="lib/theme.css" />
 </head>
 <body>
   <div class="top">
-    <div>
+    <div class="top-brand">
+      <span class="ss-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
+      <div>
       <h1>상품·정책 정보</h1>
       <p>AI가 상품문의 답변을 쓸 때 참고하는 우리 스토어 정보예요. 꼭 채우지 않아도 됩니다.</p>
+      </div>
     </div>
     <div class="top-actions">
       <button type="button" class="ghost" id="pageRefreshBtn">새로고침</button>
@@ -234,7 +267,7 @@
   </div>
 
   <div class="page-status" id="pageStatus" role="status"></div>
-  <div class="auth-banner" id="authBanner">로그인이 필요해요. 확장 사이드 패널의 [계정] 탭에서 로그인한 뒤 이 창을 새로고침하세요.</div>
+  <div class="auth-banner" id="authBanner">로그인이 필요해요. 확장 사이드 패널의 [계정]에서 로그인한 뒤 이 창을 새로고침하세요.</div>
 
   <div class="intro">
     <div class="intro-box">

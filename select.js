@@ -219,13 +219,8 @@ function renderSelect() {
           <input type="checkbox" class="card-check" data-id="${escapeHtml(row.id)}" ${selected ? 'checked' : ''} />
           <div class="card-body">
             <div class="card-top">
-              <div class="card-id">#${escapeHtml(row.id)}</div>
-              <div class="card-badges">
-                ${replyStatusBadge(row.id)}
-                ${row.rating ? `<span class="badge rating">★ ${escapeHtml(row.rating)}</span>` : ''}
-                ${row.reviewType ? `<span class="badge">${escapeHtml(row.reviewType)}</span>` : ''}
-                ${row.writer ? `<span class="badge">${escapeHtml(row.writer)}</span>` : ''}
-              </div>
+              ${reviewMetaHtml(row)}
+              <div class="card-badges">${replyStatusBadge(row.id)}</div>
             </div>
             ${row.product ? `<div class="card-product">${escapeHtml(row.product)}</div>` : ''}
             <div class="card-content">${escapeHtml(row.content)}</div>
@@ -249,6 +244,34 @@ function renderSelect() {
   updateSelectCounts();
 }
 
+function ratingNumber(rating) {
+  const n = Number(String(rating ?? '').replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) && n > 0 ? Math.min(5, Math.round(n)) : 0;
+}
+
+/** 별점 · 작성자 · 리뷰 종류 · 글번호 한 줄 */
+function reviewMetaHtml(row) {
+  const n = ratingNumber(row.rating);
+  const parts = [];
+  if (n) {
+    parts.push(
+      `<span class="stars" role="img" aria-label="별점 ${n}점">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`
+    );
+  } else if (row.rating) {
+    parts.push(`<span>${escapeHtml(row.rating)}</span>`);
+  }
+  if (row.writer) parts.push(`<span>${escapeHtml(row.writer)}</span>`);
+  if (row.reviewType) parts.push(`<span>${escapeHtml(row.reviewType)}</span>`);
+  parts.push(`<span class="card-id">#${escapeHtml(row.id)}</span>`);
+  return `<div class="card-meta">${parts.join('<span class="dot-sep" aria-hidden="true">·</span>')}</div>`;
+}
+
+/** 별점 3점 이하는 불만이 섞였을 수 있어 한 번 더 읽어 보라고 표시 */
+function needsCareful(item) {
+  const n = ratingNumber(item.rating);
+  return n > 0 && n <= 3;
+}
+
 function renderReview() {
   if (!draftItems.length) {
     els.reviewList.innerHTML =
@@ -264,20 +287,19 @@ function renderReview() {
       const isSubmitted = isAnswered(item.id);
       return `
     <article class="card review-card ${isSubmitted ? 'submitted' : ''}" data-id="${escapeHtml(item.id)}">
-      <div class="card-top">
-        <div class="card-id">#${escapeHtml(item.id)}</div>
-        <div class="card-badges">
-          ${replyStatusBadge(item.id)}
-          ${item.rating ? `<span class="badge rating">★ ${escapeHtml(item.rating)}</span>` : ''}
-          ${item.reviewType ? `<span class="badge">${escapeHtml(item.reviewType)}</span>` : ''}
-          ${item.writer ? `<span class="badge">${escapeHtml(item.writer)}</span>` : ''}
+      <div class="rc-source">
+        <div class="card-top">
+          ${reviewMetaHtml(item)}
+          <div class="card-badges">${replyStatusBadge(item.id)}</div>
         </div>
+        ${item.product ? `<div class="card-product">${escapeHtml(item.product)}</div>` : ''}
+        <div class="review-box">${escapeHtml(item.reviewContent || '')}</div>
       </div>
-      ${item.product ? `<div class="card-product">${escapeHtml(item.product)}</div>` : ''}
-      <div class="review-box">${escapeHtml(item.reviewContent || '')}</div>
-      <div class="reply-label">판매자 답글</div>
-      <textarea class="reply-input" data-id="${escapeHtml(item.id)}" maxlength="1000" ${isSubmitted ? 'disabled' : ''}>${escapeHtml(item.reply || '')}</textarea>
-      <div class="char-count">${(item.reply || '').length} / 1000</div>
+      <div class="rc-reply">
+        <div class="reply-label">판매자 답글${needsCareful(item) ? '<span class="badge careful">꼼꼼히 확인</span>' : ''}</div>
+        <textarea class="reply-input" data-id="${escapeHtml(item.id)}" maxlength="1000" ${isSubmitted ? 'disabled' : ''}>${escapeHtml(item.reply || '')}</textarea>
+        <div class="char-count">${(item.reply || '').length} / 1000</div>
+      </div>
     </article>`;
     })
     .join('');
@@ -523,7 +545,7 @@ function updateReviewStats() {
   els.draftTotal.textContent = String(total);
   els.draftFilled.textContent = String(filled);
   els.applyStatus.textContent = `${registered}건`;
-  els.applyStatus.style.color = registered ? '#0a7a3f' : '#333';
+  els.applyStatus.style.color = registered ? 'var(--ss-green-strong)' : '';
   els.applyStatBox.classList.toggle('selected', registered > 0);
 
   if (isBulkSubmitting) {
@@ -533,7 +555,7 @@ function updateReviewStats() {
   } else if (pending > 0) {
     els.reviewSummary.textContent = `${pending}건을 한 번에 올릴 수 있어요. 각 답글을 확인한 뒤에만 올리세요.`;
   } else {
-    els.reviewSummary.textContent = '답글을 읽고 필요하면 고친 뒤, 아래 버튼으로 올리세요.';
+    els.reviewSummary.textContent = '답글을 읽고 필요하면 고친 뒤 올리세요.';
   }
 
   els.bulkSubmitBtn.disabled = isBulkSubmitting || pending === 0;
@@ -891,7 +913,7 @@ async function startGenerate() {
     if (typeof showUxToast === 'function') {
       showUxToast({
         title: '먼저 답변 스타일을 만들어 주세요',
-        body: '사이드 패널의 답변 스타일 설정으로 이동했어요. 기존 답글 2~3개만 고르면 됩니다.',
+        body: '사이드 패널의 말투 설정으로 이동했어요. 기존 답글 2~3개만 고르면 됩니다.',
         actionLabel: '스타일 설정 보기',
         onAction: () => typeof requestStyleSetup === 'function' && requestStyleSetup('review'),
         ms: 10000,

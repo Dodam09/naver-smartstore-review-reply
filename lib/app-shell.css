@@ -1,35 +1,43 @@
-/* Shared brand chrome for wide work tabs (matches side panel identity). */
+/* Brand bar shared by full-page work tabs (select, inquiry-select, style-pick, guideline-editor). */
 .app-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
-  margin: 0 0 10px;
+  margin: 0 0 14px;
+  min-height: 32px;
 }
 
 .app-brand-mark {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   min-width: 0;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  color: #64748b;
+  color: var(--ss-muted, #71717a);
 }
 
 .app-brand-name {
-  color: #0f172a;
+  color: var(--ss-ink, #18181b);
+  font-weight: 700;
 }
 
 .app-brand-sep {
-  color: #cbd5e1;
-  font-weight: 600;
+  display: none;
 }
 
 .app-brand-page {
-  color: #64748b;
+  color: var(--ss-ink-2, #3f3f46);
   font-weight: 600;
+}
+
+.app-brand-page::before {
+  content: "/";
+  margin: 0 8px 0 0;
+  color: var(--ss-line-strong, #d4d4d8);
+  font-weight: 500;
 }
 
 .app-brand-actions {
@@ -40,42 +48,47 @@
 }
 
 .app-brand-back {
-  padding: 6px 10px !important;
+  height: 32px;
+  padding: 0 12px !important;
   border-radius: 8px !important;
-  border: 1px solid #cbd5e1 !important;
-  background: #fff !important;
-  color: #334155 !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
+  border: 0 !important;
+  background: var(--ss-surface, #fff) !important;
+  box-shadow: var(--ss-shadow-1);
+  color: var(--ss-ink-2, #3f3f46) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
   cursor: pointer;
-  line-height: 1.2;
+  line-height: 1;
 }
 
 .app-brand-back:hover {
-  background: #f8fafc !important;
-  border-color: #94a3b8 !important;
+  background: var(--ss-surface-2, #fafafa) !important;
+  color: var(--ss-ink, #18181b) !important;
 }
 
-.app-brand.theme-review .app-brand-dot {
-  background: #03c75a;
-}
-
-.app-brand.theme-inquiry .app-brand-dot {
-  background: #2563eb;
-}
-
+/* The old coloured dot is now the app logo (same mark as the toolbar icon). */
 .app-brand-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #03c75a;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   flex-shrink: 0;
+  background-color: var(--ss-green, #03c75a);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v10H9l-5 4z'/%3E%3Cpath d='M8 9h8M8 12h5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 15px 15px;
 }
 
+.app-brand.theme-review .app-brand-dot,
+.app-brand.theme-inquiry .app-brand-dot {
+  background-color: var(--ss-green, #03c75a);
+}
+
+/* Usage meter (rendered by lib/ai-proxy.js) */
 .usage-meter {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 20px;
   flex-wrap: wrap;
 }
 .usage-meter-plan {
@@ -83,14 +96,13 @@
   align-items: baseline;
   gap: 8px;
   font-size: 13px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #0f172a;
+  font-weight: 700;
+  color: var(--ss-ink, #18181b);
 }
 .usage-meter-plan span {
   font-size: 12px;
   font-weight: 500;
-  color: #94a3b8;
+  color: var(--ss-faint, #a1a1aa);
 }
 .usage-block {
   display: flex;
@@ -100,23 +112,23 @@
 }
 .usage-label {
   font-size: 12px;
-  font-weight: 700;
-  color: #64748b;
+  font-weight: 600;
+  color: var(--ss-muted, #71717a);
 }
 .usage-count {
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #0f172a;
+  color: var(--ss-ink, #18181b);
 }
 .usage-count span {
-  font-weight: 600;
-  color: #94a3b8;
+  font-weight: 500;
+  color: var(--ss-faint, #a1a1aa);
 }
 .usage-bar {
   width: 88px;
   height: 4px;
-  background: #e8edf2;
+  background: var(--ss-line, #e4e4e7);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -124,15 +136,15 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #03c75a;
+  background: var(--ss-green, #03c75a);
 }
 .usage-fill.warn { background: #d97706; }
-.usage-fill.danger { background: #dc2626; }
+.usage-fill.danger { background: var(--ss-danger, #dc2626); }
 .usage-meter-note {
   margin-left: auto;
   font-size: 12px;
-  font-weight: 600;
-  color: #64748b;
+  font-weight: 500;
+  color: var(--ss-muted, #71717a);
 }
 @media (max-width: 720px) {
   .usage-meter-note { margin-left: 0; }

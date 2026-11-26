@@ -1,50 +1,105 @@
-/* Shared design tokens + base polish. Load after each page's inline <style>. */
+/*
+ * Design system (1.5 redesign). Every extension page loads this.
+ * Neutral zinc greys + one brand green. Pretendard is bundled in lib/fonts (SIL OFL, see LICENSE-Pretendard.txt).
+ */
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/Pretendard-Regular.subset.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/Pretendard-Medium.subset.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/Pretendard-SemiBold.subset.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/Pretendard-Bold.subset.woff2") format("woff2");
+}
+
 :root {
   --ss-font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
     "Segoe UI", sans-serif;
 
-  --ss-ink: #0f172a;
-  --ss-ink-2: #334155;
-  --ss-muted: #64748b;
-  --ss-faint: #94a3b8;
-  --ss-line: #e2e8f0;
-  --ss-line-strong: #cbd5e1;
-  --ss-bg: #f5f7fa;
+  /* Neutrals */
+  --ss-ink: #18181b;
+  --ss-ink-2: #3f3f46;
+  --ss-muted: #71717a;
+  --ss-faint: #a1a1aa;
+  --ss-line: #e4e4e7;
+  --ss-line-2: #f0f0f2;
+  --ss-line-strong: #d4d4d8;
+  --ss-bg: #f7f7f8;
   --ss-surface: #ffffff;
-  --ss-surface-2: #f8fafc;
+  --ss-surface-2: #fafafa;
+  --ss-fill: #f1f1f3;
 
+  /* Brand (the only accent colour) */
   --ss-green: #03c75a;
-  --ss-green-hover: #02b350;
-  --ss-green-strong: #047857;
-  --ss-green-soft: #f0fdf4;
-  --ss-green-line: #bbf7d0;
+  --ss-green-hover: #02b551;
+  --ss-green-strong: #067a3a;
+  --ss-green-soft: #ecfdf3;
+  --ss-green-line: #b7ebcd;
 
+  /* Kept for links and legacy rules; not used as a page accent any more */
   --ss-blue: #2563eb;
   --ss-blue-hover: #1d4ed8;
   --ss-blue-strong: #1e40af;
   --ss-blue-soft: #eff6ff;
   --ss-blue-line: #bfdbfe;
 
+  /* Status */
   --ss-warn: #b45309;
-  --ss-warn-line: #f59e0b;
-  --ss-warn-soft: #fffbeb;
+  --ss-warn-line: #fcd9a8;
+  --ss-warn-soft: #fff7ed;
   --ss-danger: #dc2626;
+  --ss-danger-strong: #b91c1c;
+  --ss-danger-line: #fecaca;
   --ss-danger-soft: #fef2f2;
 
+  /* Shape */
   --ss-radius-sm: 8px;
   --ss-radius: 10px;
   --ss-radius-lg: 14px;
-  --ss-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
-  --ss-shadow-2: 0 6px 20px rgba(15, 23, 42, 0.08);
-  --ss-focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.28);
+  --ss-shadow-1: 0 1px 2px rgba(24, 24, 27, 0.04), 0 0 0 1px rgba(24, 24, 27, 0.06);
+  --ss-shadow-2: 0 8px 24px rgba(24, 24, 27, 0.08), 0 0 0 1px rgba(24, 24, 27, 0.06);
+  --ss-shadow-pop: 0 16px 40px rgba(24, 24, 27, 0.18);
+  --ss-focus-ring: 0 0 0 3px rgba(3, 199, 90, 0.22);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  font-family: var(--ss-font);
+  font-family: var(--ss-font) !important;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  letter-spacing: -0.01em;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  letter-spacing: inherit;
 }
 
 * {
@@ -56,24 +111,32 @@ body {
   background: rgba(3, 199, 90, 0.2);
 }
 
+::placeholder {
+  color: var(--ss-faint);
+}
+
 button {
-  font-family: inherit;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
-    box-shadow 0.15s ease, transform 0.05s ease;
+    box-shadow 0.15s ease, transform 0.05s ease, opacity 0.15s ease;
 }
 
 button:not(:disabled):active {
   transform: translateY(1px);
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ss-ink);
+}
+
 :where(button, a, summary, select, [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"]):focus-visible {
-  outline: 2px solid var(--ss-blue);
+  outline: 2px solid var(--ss-green);
   outline-offset: 2px;
 }
 
 :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible {
   outline: none;
-  border-color: var(--ss-blue);
+  border-color: var(--ss-green) !important;
   box-shadow: var(--ss-focus-ring);
 }
 
@@ -84,12 +147,27 @@ button:not(:disabled):active {
 
 .payment-row {
   padding: 6px 0;
-  border-bottom: 1px solid #eef1f6;
+  border-bottom: 1px solid var(--ss-line-2);
   font-size: 12px;
 }
 
 .payment-refunded {
   color: var(--ss-warn);
+}
+
+/* Brand mark used in page headers */
+.ss-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--ss-green);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.ss-logo svg {
+  width: 15px;
+  height: 15px;
 }
 
 @media (prefers-reduced-motion: reduce) {

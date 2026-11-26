@@ -9,71 +9,77 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 15px;
-      color: #0f172a;
-      background: #eef2f7;
+      font-size: 14px;
+      color: var(--ss-ink);
+      background: var(--ss-bg);
       min-height: 100vh;
     }
     .header {
       position: sticky;
       top: 0;
       z-index: 10;
-      background: #fff;
-      border-bottom: 1px solid #e2e8f0;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+      background: var(--ss-surface);
+      border-bottom: 1px solid var(--ss-line);
     }
     .header-inner {
       max-width: 880px;
       margin: 0 auto;
-      padding: 18px 24px 14px;
+      padding: 14px 24px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .title-row {
       display: flex;
       gap: 16px;
-      align-items: flex-start;
+      align-items: flex-end;
       justify-content: space-between;
     }
-    h1 { margin: 0 0 4px; font-size: 22px; font-weight: 800; }
-    .sub { margin: 0; color: #64748b; font-size: 13px; line-height: 1.5; }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.025em; }
+    .sub { margin: 4px 0 0; color: var(--ss-muted); font-size: 13px; line-height: 1.5; }
     .header-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .btn {
-      border-radius: 10px;
-      padding: 10px 14px;
+      height: 38px;
+      border-radius: var(--ss-radius-sm);
+      padding: 0 16px;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
-      border: 1px solid #cbd5e1;
-      background: #fff;
-      color: #0f172a;
+      border: 0;
+      background: var(--ss-surface);
+      color: var(--ss-ink-2);
+      box-shadow: var(--ss-shadow-1);
     }
+    .btn:hover:not(:disabled) { background: var(--ss-surface-2); color: var(--ss-ink); }
     .btn:disabled { opacity: 0.55; cursor: default; }
     .btn-primary {
-      border: none;
-      background: #2563eb;
+      background: var(--ss-green);
       color: #fff;
+      box-shadow: none;
     }
-    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-primary:hover:not(:disabled) { background: var(--ss-green-hover); color: #fff; }
     .main {
       max-width: 880px;
       margin: 0 auto;
-      padding: 18px 24px 40px;
+      padding: 20px 24px 48px;
     }
     .banner {
       display: none;
       margin-bottom: 14px;
-      padding: 10px 12px;
-      border-radius: 10px;
+      padding: 12px 14px;
+      border-radius: var(--ss-radius);
       font-size: 13px;
-      line-height: 1.45;
+      line-height: 1.5;
     }
     .banner.visible { display: block; }
-    .banner.success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-    .banner.warn { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
-    .banner.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .banner.success { background: var(--ss-green-soft); color: var(--ss-green-strong); }
+    .banner.warn { background: var(--ss-warn-soft); color: var(--ss-warn); }
+    .banner.error { background: var(--ss-danger-soft); color: var(--ss-danger-strong); }
     .panel {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      padding: 16px;
+      background: var(--ss-surface);
+      border-radius: var(--ss-radius-lg);
+      box-shadow: var(--ss-shadow-1);
+      padding: 18px;
     }
     .panel .guideline-items-list {
       max-height: none !important;
@@ -83,8 +89,8 @@
 </head>
 <body>
   <div class="header">
-    <div class="header-inner" style="flex-direction:column;align-items:stretch;">
-      <div class="app-brand theme-inquiry">
+    <div class="header-inner">
+      <div class="app-brand">
         <span class="app-brand-mark">
           <span class="app-brand-dot" aria-hidden="true"></span>
           <span class="app-brand-name">스마트스토어 AI 자동답글</span>
@@ -95,7 +101,7 @@
           <button type="button" class="app-brand-back" data-open-side-panel>사이드 패널로</button>
         </span>
       </div>
-      <div style="display:flex;gap:16px;align-items:flex-start;justify-content:space-between;">
+      <div class="title-row">
         <div>
           <h1 id="pageTitle">지침 관리</h1>
           <p class="sub" id="pageSub">의미별로 나눠 수정·삭제하거나 새 지침을 추가한 뒤 저장하세요.</p>

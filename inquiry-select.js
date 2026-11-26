@@ -201,11 +201,7 @@ function renderSelect() {
           <input type="checkbox" class="card-check" data-id="${escapeHtml(row.id)}" ${selected ? 'checked' : ''} />
           <div class="card-body">
             <div class="card-top">
-              <div class="card-id">#${escapeHtml(row.id)}</div>
-              <div class="card-badges">
-                ${row.secret ? '<span class="badge secret">비밀</span>' : ''}
-                ${row.writer ? `<span class="badge">${escapeHtml(row.writer)}</span>` : ''}
-              </div>
+              ${inquiryMetaHtml(row)}
             </div>
             ${row.product ? `<div class="card-product">${escapeHtml(row.product)}</div>` : ''}
             <div class="card-content">${escapeHtml(row.content)}</div>
@@ -227,6 +223,16 @@ function renderSelect() {
   });
 
   updateSelectCounts();
+}
+
+/** 작성자 · 비밀글 · 날짜 · 글번호 한 줄 */
+function inquiryMetaHtml(row) {
+  const parts = [];
+  if (row.writer) parts.push(`<span>${escapeHtml(row.writer)}</span>`);
+  if (row.secret) parts.push('<span class="meta-secret">비밀글</span>');
+  if (row.date) parts.push(`<span>${escapeHtml(row.date)}</span>`);
+  parts.push(`<span class="card-id">#${escapeHtml(row.id)}</span>`);
+  return `<div class="card-meta">${parts.join('<span class="dot-sep" aria-hidden="true">·</span>')}</div>`;
 }
 
 function renderKnowledgePanelHtml(item) {
@@ -259,35 +265,68 @@ function renderKnowledgePanelHtml(item) {
 
   const missing =
     model.missingFields?.length > 0
-      ? `부족한 정보: ${model.missingFields.join(', ')}`
+      ? `이 정보가 있으면 더 정확해요: ${model.missingFields.join(', ')}`
       : '';
-  const metaLines = [
-    model.judgment ? `판정: ${model.judgment}` : '',
-    missing,
-  ]
-    .filter(Boolean)
-    .join('\n');
 
-  const listHtml = model.hasUsedKnowledge
-    ? `<ul class="knowledge-panel-list">${model.usedKnowledgeLines
-        .map((line) => `<li>${escapeHtml(line)}</li>`)
+  const used = globalThis.InquiryKnowledgeUi?.pickUsedKnowledge?.(item) || [];
+  const listHtml = used.length
+    ? `<ul class="knowledge-panel-list">${used
+        .slice(0, 20)
+        .map((u) => `<li>${escapeHtml(friendlyKnowledgeLine(u))}</li>`)
         .join('')}</ul>`
-    : `<div class="knowledge-panel-empty">서버가 기록한 지식 근거 없음 (추측·임의 생성하지 않음)</div>`;
+    : `<div class="knowledge-panel-empty">저장된 상품·정책 정보는 쓰지 않은 답변이에요.</div>`;
 
-  const actions = (model.actions || [])
-    .map((a) => `<div>${escapeHtml(a)}</div>`)
-    .join('');
+  const actions = model.primary === 'answerable'
+    ? ''
+    : (model.actions || []).map((a) => `<div>${escapeHtml(a)}</div>`).join('');
 
   return `
     ${reasonBlock}
-    <div class="knowledge-panel" data-inquiry-id="${escapeHtml(String(item.id))}">
-      <div class="knowledge-panel-title">${escapeHtml(model.title || '지식 근거')}</div>
-      <div class="card-badges" style="margin-bottom:8px;">${secondary}</div>
-      ${metaLines ? `<div class="knowledge-panel-meta">${escapeHtml(metaLines)}</div>` : ''}
-      <div class="knowledge-panel-title" style="font-size:12px;margin-top:4px;">사용된 지식</div>
+    <div class="knowledge-panel" data-inquiry-id="${escapeHtml(String(item.id))}" data-judgment="${escapeHtml(model.judgment || '')}">
+      <div class="knowledge-panel-head">
+        <span class="knowledge-panel-title">참고한 정보</span>
+        ${secondary ? `<span class="card-badges">${secondary}</span>` : ''}
+      </div>
       ${listHtml}
+      ${missing ? `<div class="knowledge-panel-meta">${escapeHtml(missing)}</div>` : ''}
       ${actions ? `<div class="knowledge-panel-actions">${actions}</div>` : ''}
     </div>`;
+}
+
+const KNOWLEDGE_TYPE_LABELS = {
+  product: '상품 정보',
+  product_knowledge: '상품 정보',
+  policy: '배송·교환 정책',
+  store_policy: '배송·교환 정책',
+  store_policies: '배송·교환 정책',
+  faq: '승인한 답변',
+  official: '공식 정보',
+};
+
+const KNOWLEDGE_FIELD_LABELS = {
+  detail: '상품 소개',
+  summary: '상품 소개',
+  specs: '크기·용량·성분',
+  spec: '크기·용량·성분',
+  usage: '사용 방법',
+  options: '옵션',
+  cautions: '주의사항',
+  caution: '주의사항',
+  extra: '자주 묻는 것',
+  shipping: '배송',
+  exchange: '교환·반품',
+  refund: '환불',
+  cs: '고객센터',
+};
+
+/** 서버가 준 근거(usedKnowledge) 한 건을 판매자가 읽을 수 있는 말로 */
+function friendlyKnowledgeLine(u) {
+  const type = KNOWLEDGE_TYPE_LABELS[u?.type] || '저장된 정보';
+  const field = u?.field ? KNOWLEDGE_FIELD_LABELS[u.field] || u.field : '';
+  const parts = [field ? `${type} · ${field}` : type];
+  if (u?.productNo) parts.push(`상품번호 ${u.productNo}`);
+  if (u?.trustStatus && u.trustStatus !== 'approved') parts.push('확인 필요');
+  return parts.join(' · ');
 }
 
 function renderReview() {
@@ -325,24 +364,24 @@ function renderReview() {
           : '';
       return `
     <article class="card review-card${cardClass}" data-id="${escapeHtml(item.id)}">
-      <div class="card-top">
-        <div class="card-id">#${escapeHtml(item.id)}</div>
-        <div class="card-badges">
-          ${primaryBadge}
-          ${item.secret ? '<span class="badge secret">비밀</span>' : ''}
-          ${item.writer ? `<span class="badge">${escapeHtml(item.writer)}</span>` : ''}
+      <div class="rc-source">
+        <div class="card-top">
+          ${inquiryMetaHtml(item)}
+          <div class="card-badges">${primaryBadge}</div>
         </div>
+        ${item.product ? `<div class="card-product">${escapeHtml(item.product)}</div>` : ''}
+        <div class="inquiry-box">${escapeHtml(item.inquiryContent || '')}</div>
+        ${renderKnowledgePanelHtml(item)}
       </div>
-      ${item.product ? `<div class="card-product">${escapeHtml(item.product)}</div>` : ''}
-      <div class="inquiry-box">${escapeHtml(item.inquiryContent || '')}</div>
-      ${renderKnowledgePanelHtml(item)}
-      <div class="reply-label">${needsManual ? '직접 답글 작성' : '판매자 답글'}</div>
-      <textarea class="reply-input" data-id="${escapeHtml(item.id)}" maxlength="2000" placeholder="${
-        needsManual ? '여기에 직접 답글을 적어 주세요' : ''
-      }">${escapeHtml(item.reply || '')}</textarea>
-      <div class="char-count">${(item.reply || '').length} / 2000</div>
-      <div class="review-card-actions">
-        <button type="button" class="regen-btn" data-id="${escapeHtml(item.id)}">이 답글 다시 만들기</button>
+      <div class="rc-reply">
+        <div class="reply-label">${needsManual ? '직접 답글 작성' : '판매자 답글'}</div>
+        <textarea class="reply-input" data-id="${escapeHtml(item.id)}" maxlength="2000" placeholder="${
+          needsManual ? '여기에 직접 답글을 적어 주세요' : ''
+        }">${escapeHtml(item.reply || '')}</textarea>
+        <div class="reply-foot">
+          <button type="button" class="regen-btn" data-id="${escapeHtml(item.id)}">다시 만들기</button>
+          <span class="char-count">${(item.reply || '').length} / 2000</span>
+        </div>
       </div>
     </article>`;
     })
@@ -496,8 +535,8 @@ function updateReviewStats() {
   ).length;
   els.draftTotal.textContent = String(total);
   els.draftFilled.textContent = String(filled);
-  els.applyStatus.textContent = applyEnabled ? '준비됨' : '아직';
-  els.applyStatus.style.color = applyEnabled ? '#0a7a3f' : '#333';
+  els.applyStatus.textContent = applyEnabled ? '켜짐' : '꺼짐';
+  els.applyStatus.style.color = applyEnabled ? 'var(--ss-green-strong)' : '';
 
   const pickJ = (i) => globalThis.InquiryKnowledgeUi?.pickJudgment?.(i) || '';
   const realtimePending = draftItems.filter(
@@ -519,7 +558,7 @@ function updateReviewStats() {
   } else if (confirmPending > 0) {
     els.reviewSummary.textContent = `확인 필요 ${confirmPending}건이 있어요. 노란 카드의 지식 근거를 검토해 주세요.`;
   } else if (filled === total && total > 0) {
-    els.reviewSummary.textContent = '답글 확인이 끝났어요. 아래 「판매자센터에서 직접 올리기」를 누르세요.';
+    els.reviewSummary.textContent = '답글 확인이 끝났어요. 「판매자센터에서 직접 올리기」를 누르세요.';
   } else {
     els.reviewSummary.textContent = '답글을 읽고 필요하면 고친 뒤, 「판매자센터에서 직접 올리기」를 누르세요.';
   }
@@ -585,7 +624,7 @@ async function onRegenerateDraftItem(id, buttonEl) {
     return;
   }
   if (!isInquiryStyleConfigured(settings)) {
-    showBanner('응대 지침이 없습니다. 답변 스타일 설정에서 지침서를 먼저 만들어 주세요.', 'warn');
+    showBanner('응대 지침이 없습니다. 말투 설정에서 지침서를 먼저 만들어 주세요.', 'warn');
     return;
   }
 
@@ -611,7 +650,7 @@ async function onRegenerateDraftItem(id, buttonEl) {
       if (chrome.runtime.lastError || !response?.ok) {
         if (buttonEl) {
           buttonEl.disabled = false;
-          buttonEl.textContent = '이 답글 다시 만들기';
+          buttonEl.textContent = '다시 만들기';
         }
         showBanner(
           response?.error || chrome.runtime.lastError?.message || '재생성 실패',
@@ -870,7 +909,7 @@ async function startGenerate() {
     if (typeof showUxToast === 'function') {
       showUxToast({
         title: '먼저 응대 지침을 만들어 주세요',
-        body: '사이드 패널의 답변 스타일 설정으로 이동했어요. 기존 답변 2건만 고르면 됩니다.',
+        body: '사이드 패널의 말투 설정으로 이동했어요. 기존 답변 2건만 고르면 됩니다.',
         actionLabel: '스타일 설정 보기',
         onAction: () => typeof requestStyleSetup === 'function' && requestStyleSetup('inquiry'),
         ms: 10000,

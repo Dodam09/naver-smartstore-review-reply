@@ -1140,7 +1140,7 @@ async function approveInquiryFactToKb() {
 
 function refreshReviewWorkStatus() {
   if (reviewPanelStep === 'compose') {
-    setStatus('답글 만들기를 시작하세요. 말투는 「답변 스타일 설정」에서 바꿀 수 있습니다.');
+    setStatus('답글 만들기를 시작하세요. 말투는 「말투 설정」에서 바꿀 수 있습니다.');
     return;
   }
   if (parsedRows.length > 0) {
@@ -1152,7 +1152,7 @@ function refreshReviewWorkStatus() {
 
 function refreshInquiryWorkStatus() {
   if (inquiryPanelStep === 'compose') {
-    setInquiryStatus('답글 만들기를 시작하세요. 말투는 「답변 스타일 설정」에서 바꿀 수 있습니다.');
+    setInquiryStatus('답글 만들기를 시작하세요. 말투는 「말투 설정」에서 바꿀 수 있습니다.');
     return;
   }
   if (inquiryRows.length > 0) {
@@ -1399,7 +1399,6 @@ function updateFileSummary() {
   els.fileSummary.innerHTML = `
     <div><strong>${parsedRows.length}</strong>건 준비됨</div>
     <div>${escapeHtml(parseMeta?.fileName || '판매자센터')}</div>
-    <div class="next-step">「다음」으로 답글 만들기 단계로 이동하세요</div>
   `;
   els.selectBtn.disabled = false;
   chrome.storage.local.get([CONFIG.DRAFT_KEY], (r) => updateWorkButton(r[CONFIG.DRAFT_KEY]));
@@ -1702,7 +1701,6 @@ function updateInquirySummary(replyCount = 0) {
   els.inquirySummary.innerHTML = `
     <div><strong>${inquiryRows.length}</strong>건 준비됨</div>
     ${replyHint}
-    <div class="next-step">「다음」으로 답글 만들기 단계로 이동하세요</div>
   `;
   els.inquirySelectBtn.disabled = false;
   chrome.storage.local.get([INQUIRY_DRAFT_KEY], (r) => updateInquiryWorkButton(r[INQUIRY_DRAFT_KEY]));

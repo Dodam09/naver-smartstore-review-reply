@@ -545,12 +545,12 @@
         </span>
       </div>
       <h1>리뷰 답글 만들기</h1>
-      <p class="sub">골라서 답 만들기 → 확인하고 판매자센터에 올리기</p>
+      <p class="sub">리뷰를 고르면 AI가 답글을 만들어요. 확인한 뒤 판매자센터 답글 칸에 채워 넣어요.</p>
       <div class="usage-notice hidden" id="usageNotice"></div>
       <nav class="tabs" role="tablist">
-        <button type="button" class="tab active" id="tabSelect" role="tab" aria-selected="true">① 골라 답 만들기</button>
+        <button type="button" class="tab active" id="tabSelect" role="tab" aria-selected="true"><span class="step-no">1</span>고르고 만들기</button>
         <button type="button" class="tab" id="tabReview" role="tab" aria-selected="false">
-          ② 확인하고 올리기 <span class="badge" id="reviewBadge" hidden>0</span>
+          <span class="step-no">2</span>확인하고 올리기 <span class="badge" id="reviewBadge" hidden>0</span>
         </button>
       </nav>
     </div>
@@ -558,82 +558,81 @@
 
   <div class="workspace">
   <main class="main">
-    <section class="panel active" id="panelSelect" role="tabpanel">
-      <div id="selectList"></div>
-    </section>
-    <section class="panel" id="panelReview" role="tabpanel">
-      <div id="reviewList"></div>
-    </section>
-  </main>
-
-  <aside class="side">
-  <div class="panel-toolbar" id="selectToolbar">
-    <div class="stats">
+    <div class="list-head">
+      <div class="panel-toolbar" id="selectToolbar">
+      <div class="stats">
       <div class="stat-box">
-        <div class="label">전체 리뷰</div>
-        <div class="value" id="totalCount">0</div>
+      <div class="label">전체</div>
+      <div class="value" id="totalCount">0</div>
       </div>
       <div class="stat-box selected">
-        <div class="label">선택됨</div>
-        <div class="value" id="selectedCount">0</div>
+      <div class="label">선택</div>
+      <div class="value" id="selectedCount">0</div>
       </div>
       <div class="stat-box">
-        <div class="label">파일</div>
-        <div class="value" id="fileName" style="font-size:14px;color:#333;">-</div>
+      <div class="label">가져온 곳</div>
+      <div class="value" id="fileName">-</div>
       </div>
-    </div>
-    <div class="toolbar">
+      </div>
+      <div class="toolbar">
       <input type="search" class="search" id="searchInput" placeholder="글번호, 상품명, 리뷰 내용 검색..." />
       <button type="button" class="secondary" id="selectAllBtn">전체 선택</button>
       <button type="button" class="secondary" id="selectNoneBtn">전체 해제</button>
-    </div>
-  </div>
-
-  <div class="panel-toolbar" id="reviewToolbar" hidden>
-    <div class="stats">
+      </div>
+      </div>
+      <div class="panel-toolbar" id="reviewToolbar" hidden>
+      <div class="stats">
       <div class="stat-box">
-        <div class="label">답글 만든 개수</div>
-        <div class="value" id="draftTotal">0</div>
+      <div class="label">답글</div>
+      <div class="value" id="draftTotal">0</div>
       </div>
       <div class="stat-box selected">
-        <div class="label">내용 채운 개수</div>
-        <div class="value" id="draftFilled">0</div>
+      <div class="label">내용 채움</div>
+      <div class="value" id="draftFilled">0</div>
       </div>
       <div class="stat-box warn" id="applyStatBox">
-        <div class="label">답변 완료</div>
-        <div class="value" id="applyStatus" style="font-size:14px;color:#333;">미확인</div>
+      <div class="label">등록 완료</div>
+      <div class="value" id="applyStatus">미확인</div>
+      </div>
+      </div>
       </div>
     </div>
-  </div>
-
-  <div id="banner" class="banner info" hidden></div>
-
+    <div class="status-stack">
+      <div id="banner" class="banner info" hidden></div>
       <div class="gen-progress hidden" id="genProgress">
-        <div class="gen-progress-top">
-          <span id="genStatusText">답글 만드는 중</span>
-          <span class="count" id="genCountText">0 / 0</span>
-        </div>
-        <div class="gen-progress-track">
-          <div class="gen-progress-fill" id="genProgressFill"></div>
-        </div>
-        <div class="gen-progress-sub" id="genSubText"></div>
+      <div class="gen-progress-top">
+      <span id="genStatusText">답글 만드는 중</span>
+      <span class="count" id="genCountText">0 / 0</span>
       </div>
+      <div class="gen-progress-track">
+      <div class="gen-progress-fill" id="genProgressFill"></div>
+      </div>
+      <div class="gen-progress-sub" id="genSubText"></div>
+      </div>
+    </div>
+    <section class="panel active" id="panelSelect" role="tabpanel">
+    <div id="selectList"></div>
+    </section>
+    <section class="panel" id="panelReview" role="tabpanel">
+    <div id="reviewList"></div>
+    </section>
+  </main>
 
-      <div class="footer-select" id="footerSelect">
-        <div class="summary"><strong id="footerCount">0</strong>건 선택</div>
-        <button type="button" class="stop" id="stopBtn" hidden>멈추기</button>
-        <button type="button" class="primary" id="generateBtn" disabled>AI로 답글 만들기</button>
-      </div>
-
-      <div class="footer-review" id="footerReview">
-        <div class="summary" id="reviewSummary">답글을 읽고 필요하면 고친 뒤, 판매자센터에 올리세요.</div>
-        <div class="footer-actions">
-          <button type="button" class="secondary" id="saveDraftBtn">잠깐 저장</button>
-          <button type="button" class="primary" id="confirmBtn" disabled>판매자센터에서 직접 올리기</button>
-          <button type="button" class="submit-bulk" id="bulkSubmitBtn" disabled>한 번에 올리기</button>
-        </div>
-      </div>
-  </aside>
+  <div class="dock" role="region" aria-label="작업 버튼">
+    <div class="footer-select" id="footerSelect">
+    <div class="summary"><strong id="footerCount">0</strong>건 선택</div>
+    <button type="button" class="stop" id="stopBtn" hidden>멈추기</button>
+    <button type="button" class="primary" id="generateBtn" disabled>AI로 답글 만들기</button>
+    </div>
+    <div class="footer-review" id="footerReview">
+    <div class="summary" id="reviewSummary">답글을 읽고 필요하면 고친 뒤, 판매자센터에 올리세요.</div>
+    <div class="footer-actions">
+    <button type="button" class="secondary" id="saveDraftBtn">잠깐 저장</button>
+    <button type="button" class="primary" id="confirmBtn" disabled>판매자센터에서 직접 올리기</button>
+    <button type="button" class="submit-bulk" id="bulkSubmitBtn" disabled>한 번에 올리기</button>
+    </div>
+    </div>
+  </div>
   </div>
 
   <script src="config.js"></script>

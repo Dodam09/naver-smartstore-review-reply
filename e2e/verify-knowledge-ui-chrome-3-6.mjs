@@ -140,10 +140,15 @@ async function main() {
       const parent = panelCount
         ? await panel.first().evaluate((el) => el.closest('.card, .review-item, article, section, .item')?.className || el.parentElement?.className || '')
         : '';
+      // 1.5: 판정 배지는 카드 머리에, 판정 값은 패널의 data-judgment 에 있다
+      const cardText = panelCount
+        ? await panel.first().evaluate((el) => el.closest('.review-card')?.innerText || '')
+        : '';
+      const judgmentAttr = panelCount ? await panel.first().getAttribute('data-judgment') : '';
       const ok =
         panelCount > 0 &&
-        text.includes(expect.badge) &&
-        (text.includes(expect.judgment) || html.includes(expect.judgment));
+        (text.includes(expect.badge) || cardText.includes(expect.badge)) &&
+        (judgmentAttr === expect.judgment || text.includes(expect.judgment) || html.includes(expect.judgment));
       const shot = path.join(OUT_DIR, `knowledge-ui-3-6-pw-${expect.judgment}-${stamp}.png`);
       if (panelCount) {
         await panel.first().screenshot({ path: shot }).catch(() => page.screenshot({ path: shot }));
@@ -160,7 +165,7 @@ async function main() {
     const scText = await page.locator('.knowledge-panel[data-inquiry-id="v36-sc-1"]').innerText();
     record(
       'empty_usedKnowledge_message',
-      /서버가 기록한 지식 근거 없음/.test(scText) ? 'PASS' : 'FAIL',
+      /저장된 상품·정책 정보는 쓰지 않은/.test(scText) ? 'PASS' : 'FAIL',
       { textSnippet: scText.slice(0, 200) }
     );
 
@@ -168,7 +173,7 @@ async function main() {
     const ansText = await page.locator('.knowledge-panel[data-inquiry-id="v36-ans-1"]').innerText();
     record(
       'answerable_usedKnowledge_list',
-      /pk-1|product_knowledge|approved/.test(ansText) ? 'PASS' : 'FAIL',
+      /상품 정보|승인한 답변|pk-1/.test(ansText) ? 'PASS' : 'FAIL',
       { textSnippet: ansText.slice(0, 240) }
     );
 
@@ -199,7 +204,8 @@ async function main() {
           reply: next.reply,
         };
       });
-      const afterJudgment = await page.locator('.knowledge-panel[data-inquiry-id="v36-ans-1"]').innerText();
+      const afterPanel = page.locator('.knowledge-panel[data-inquiry-id="v36-ans-1"]');
+      const afterJudgment = (await afterPanel.getAttribute('data-judgment')) + ' ' + (await afterPanel.innerText());
       record(
         'edit_keeps_evidence',
         kept.judgment === 'ANSWERABLE' &&

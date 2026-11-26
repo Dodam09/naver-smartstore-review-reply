@@ -1,0 +1,408 @@
+/*
+ * 말투 만들기 pages (style-pick.html / inquiry-style-pick.html) — 1.5 redesign.
+ * Loads after the page's inline <style> and theme.css.
+ */
+:root {
+  --pick-max: 960px;
+  --pick-gutter: 24px;
+  --ux-toast-bottom: 100px; /* keep guide toasts above the fixed footer */
+}
+
+body.ss-pick {
+  color: var(--ss-ink);
+  background: var(--ss-bg);
+  font-size: 14px;
+  padding-bottom: 112px;
+}
+
+/* Header */
+body.ss-pick .header {
+  background: var(--ss-surface);
+  border-bottom: 1px solid var(--ss-line);
+  box-shadow: none;
+}
+body.ss-pick .header-inner {
+  max-width: var(--pick-max);
+  padding: 14px var(--pick-gutter) 20px;
+}
+body.ss-pick h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+body.ss-pick .sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ss-muted);
+}
+body.ss-pick .sub strong {
+  color: var(--ss-ink-2);
+}
+body.ss-pick .page-why {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ss-line-2);
+  color: var(--ss-ink);
+}
+body.ss-pick .page-why-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ss-green-strong);
+}
+body.ss-pick .page-why-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+body.ss-pick .page-why ol {
+  color: var(--ss-ink-2);
+}
+
+/* Toolbar + counts */
+body.ss-pick .toolbar {
+  max-width: var(--pick-max);
+  padding: 18px var(--pick-gutter) 10px;
+  gap: 8px;
+}
+body.ss-pick select,
+body.ss-pick .search {
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ss-radius-sm);
+  background-color: var(--ss-surface);
+  box-shadow: var(--ss-shadow-1);
+  font-size: 13px;
+  color: var(--ss-ink);
+}
+body.ss-pick select {
+  padding-right: 32px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+}
+body.ss-pick .search {
+  padding-left: 34px;
+  background: var(--ss-surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3-3'/%3E%3C/svg%3E")
+    no-repeat 11px center / 15px;
+}
+body.ss-pick .search:focus {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--ss-green), var(--ss-focus-ring);
+}
+body.ss-pick button {
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--ss-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+}
+body.ss-pick button.reload {
+  background: var(--ss-ink);
+  color: #fff;
+}
+body.ss-pick button.reload:hover:not(:disabled) {
+  background: #27272a;
+}
+body.ss-pick button.secondary {
+  border: 0;
+  background: var(--ss-surface);
+  color: var(--ss-ink-2);
+  box-shadow: var(--ss-shadow-1);
+}
+body.ss-pick button.secondary:hover:not(:disabled) {
+  background: var(--ss-surface-2);
+  color: var(--ss-ink);
+}
+body.ss-pick button:disabled {
+  opacity: 1;
+  background: var(--ss-fill);
+  color: var(--ss-faint);
+  box-shadow: none;
+}
+
+body.ss-pick .stats {
+  max-width: var(--pick-max);
+  padding: 0 var(--pick-gutter) 14px;
+  gap: 6px;
+}
+body.ss-pick .stat {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow-1);
+  font-size: 12px;
+  color: var(--ss-muted);
+}
+body.ss-pick .stat strong {
+  margin: 0 1px 0 4px;
+  color: var(--ss-ink);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Banner lines up with the list */
+body.ss-pick .banner {
+  width: calc(100% - var(--pick-gutter) * 2);
+  max-width: calc(var(--pick-max) - var(--pick-gutter) * 2);
+  margin: 0 auto 14px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--ss-radius);
+  font-size: 13px;
+}
+body.ss-pick .banner.info,
+body.ss-pick .banner.success {
+  background: var(--ss-surface);
+  color: var(--ss-ink-2);
+  box-shadow: var(--ss-shadow-1);
+}
+body.ss-pick .banner.warn {
+  background: var(--ss-warn-soft);
+  color: var(--ss-warn);
+}
+body.ss-pick .banner.error {
+  background: var(--ss-danger-soft);
+  color: var(--ss-danger-strong);
+}
+
+/* Progress (inquiry) */
+body.ss-pick .progress-panel {
+  width: calc(100% - var(--pick-gutter) * 2);
+  max-width: calc(var(--pick-max) - var(--pick-gutter) * 2);
+  border: 0;
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow-1);
+}
+body.ss-pick .progress-step {
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-fill);
+  color: var(--ss-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+body.ss-pick .progress-step.active {
+  background: var(--ss-ink);
+  color: #fff;
+}
+body.ss-pick .progress-step.done {
+  background: var(--ss-green-soft);
+  color: var(--ss-green-strong);
+}
+body.ss-pick .progress-track {
+  height: 6px;
+  background: var(--ss-fill);
+}
+body.ss-pick .progress-fill {
+  background: var(--ss-green);
+}
+body.ss-pick .progress-meta {
+  color: var(--ss-muted);
+  font-size: 12px;
+}
+body.ss-pick .progress-pct {
+  color: var(--ss-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* List */
+body.ss-pick .list {
+  max-width: var(--pick-max);
+  padding: 0 var(--pick-gutter) 24px;
+}
+body.ss-pick .list:empty {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+}
+body.ss-pick .list:empty::before {
+  content: "불러온 답글이 여기에 나와요";
+  color: var(--ss-faint);
+  font-size: 13px;
+}
+body.ss-pick .card {
+  gap: 14px;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow-1);
+}
+body.ss-pick .card:hover {
+  box-shadow: var(--ss-shadow-2);
+}
+body.ss-pick .card.selected {
+  box-shadow: 0 0 0 1.5px var(--ss-green), 0 4px 14px rgba(3, 199, 90, 0.08);
+}
+body.ss-pick .card-check {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 5px;
+  background: var(--ss-surface);
+  box-shadow: inset 0 0 0 1.5px var(--ss-line-strong);
+  cursor: pointer;
+}
+body.ss-pick .card-check:checked {
+  background: var(--ss-ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E")
+    no-repeat center / 12px;
+  box-shadow: none;
+}
+body.ss-pick .card-id {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ss-faint);
+}
+body.ss-pick .badge {
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ss-fill);
+  color: var(--ss-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+body.ss-pick .badge.rating {
+  background: #fff8e6;
+  color: #b45309;
+}
+body.ss-pick .badge.missing {
+  background: var(--ss-danger-soft);
+  color: var(--ss-danger-strong);
+}
+body.ss-pick .product {
+  color: var(--ss-muted);
+}
+body.ss-pick .q-label,
+body.ss-pick .reply-label,
+body.ss-pick .review-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ss-muted);
+}
+body.ss-pick .reply-text {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ss-line-2);
+  color: var(--ss-ink);
+}
+body.ss-pick .reply-text.missing {
+  background: var(--ss-warn-soft);
+  box-shadow: none;
+  color: var(--ss-warn);
+}
+body.ss-pick .q-text {
+  color: var(--ss-ink-2);
+}
+body.ss-pick .review-preview {
+  border-top: 1px solid var(--ss-line-2);
+  color: var(--ss-muted);
+}
+body.ss-pick .empty {
+  color: var(--ss-muted);
+}
+
+/* Fixed footer */
+body.ss-pick .footer {
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-top: 1px solid var(--ss-line);
+  box-shadow: none;
+}
+body.ss-pick .footer-inner {
+  max-width: var(--pick-max);
+  padding: 14px var(--pick-gutter);
+}
+body.ss-pick .footer-inner .summary {
+  font-size: 14px;
+  color: var(--ss-ink-2);
+}
+body.ss-pick .footer-inner .summary strong {
+  color: var(--ss-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+body.ss-pick .footer-inner .primary,
+body.ss-pick .footer button.primary {
+  height: 46px;
+  padding: 0 22px;
+  border-radius: var(--ss-radius);
+  background: var(--ss-green);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+body.ss-pick .footer-inner .primary:hover:not(:disabled) {
+  background: var(--ss-green-hover);
+}
+body.ss-pick .footer-inner .primary:disabled {
+  background: var(--ss-fill);
+  color: var(--ss-faint);
+}
+
+/* Inquiry: knowledge draft after analysis */
+body.ss-pick .knowledge-draft {
+  max-width: var(--pick-max);
+  padding: 0 var(--pick-gutter);
+}
+body.ss-pick .knowledge-draft .panel {
+  border: 0;
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow-1);
+}
+body.ss-pick .knowledge-draft h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+body.ss-pick .knowledge-draft label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ss-muted);
+}
+body.ss-pick .knowledge-draft input,
+body.ss-pick .knowledge-draft textarea {
+  border: 1px solid var(--ss-line-strong);
+  border-radius: var(--ss-radius-sm);
+}
+body.ss-pick .knowledge-draft .actions .primary {
+  background: var(--ss-green);
+}
+body.ss-pick .knowledge-draft .warn-list {
+  border: 0;
+  background: var(--ss-warn-soft);
+  color: var(--ss-warn);
+}
+body.ss-pick .knowledge-draft .product-block {
+  border-top-color: var(--ss-line-2);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --pick-gutter: 16px;
+  }
+}

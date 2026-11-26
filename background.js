@@ -1160,7 +1160,7 @@ async function regenerateInquiryDraftItem(payload = {}) {
   const systemPrompt = String(payload.systemPrompt || '').trim();
   if (!systemPrompt || isLegacyBuiltinPrompt(systemPrompt)) {
     throw new Error(
-      '응대 지침이 없습니다. 「답변 스타일 설정」에서 기존 답글로 지침서를 먼저 만들어 주세요.'
+      '응대 지침이 없습니다. 「말투 설정」에서 기존 답글로 지침서를 먼저 만들어 주세요.'
     );
   }
 
@@ -1328,7 +1328,7 @@ async function runTestInquiryReply(payload = {}) {
   const systemPrompt = String(payload.systemPrompt || '').trim();
   if (!systemPrompt || isLegacyBuiltinPrompt(systemPrompt)) {
     throw new Error(
-      '응대 지침이 없습니다. 「답변 스타일 설정」에서 기존 답글로 지침서를 먼저 만들어 주세요.'
+      '응대 지침이 없습니다. 「말투 설정」에서 기존 답글로 지침서를 먼저 만들어 주세요.'
     );
   }
 
