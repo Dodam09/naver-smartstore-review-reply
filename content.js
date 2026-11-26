@@ -17,6 +17,9 @@
   let scanTimer = null;
   let clickWatchAttached = false;
   let readyBannerShown = false;
+  let frameWatchTimer = null;
+  const watchedDocs = new Map();
+  const missingReplyToasted = new Set();
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -28,6 +31,7 @@
       if (applyEnabled && !changes[APPLY_ENABLED_KEY].oldValue) {
         readyBannerShown = false;
         showApplyReadyBanner();
+        scheduleScan(200);
       }
     }
     syncWatchState();
@@ -51,17 +55,66 @@
     }
   }
 
+  /** 판매자센터 리뷰 화면은 같은 출처 iframe(/mg/...) 안에 그려집니다. */
+  function frameDocs() {
+    const docs = [];
+    const visit = (doc, depth) => {
+      if (!doc || !doc.documentElement || docs.includes(doc)) return;
+      docs.push(doc);
+      if (depth >= 3) return;
+      for (const frame of doc.querySelectorAll('iframe, frame')) {
+        let inner = null;
+        try {
+          inner = frame.contentDocument;
+        } catch (_) {}
+        visit(inner, depth + 1);
+      }
+    };
+    visit(document, 0);
+    return docs;
+  }
+
+  function queryAllFrames(selector) {
+    return frameDocs().flatMap((doc) => [...doc.querySelectorAll(selector)]);
+  }
+
+  function attachDocWatch(doc) {
+    if (watchedDocs.has(doc)) return;
+    doc.addEventListener('click', onDocumentClick, true);
+    const mo = new MutationObserver(() => scheduleScan(250));
+    mo.observe(doc.documentElement, { childList: true, subtree: true });
+    watchedDocs.set(doc, mo);
+  }
+
   function ensureClickWatching() {
+    frameDocs().forEach(attachDocWatch);
     if (clickWatchAttached) return;
-    document.addEventListener('click', onDocumentClick, true);
     window.addEventListener('popstate', onPopState);
+    frameWatchTimer = setInterval(() => {
+      const live = frameDocs();
+      for (const [doc, mo] of watchedDocs) {
+        if (!live.includes(doc)) {
+          mo.disconnect();
+          watchedDocs.delete(doc);
+        }
+      }
+      live.forEach(attachDocWatch);
+    }, 1000);
     clickWatchAttached = true;
   }
 
   function teardownWatching() {
     if (clickWatchAttached) {
-      document.removeEventListener('click', onDocumentClick, true);
       window.removeEventListener('popstate', onPopState);
+      clearInterval(frameWatchTimer);
+      frameWatchTimer = null;
+      for (const [doc, mo] of watchedDocs) {
+        try {
+          doc.removeEventListener('click', onDocumentClick, true);
+          mo.disconnect();
+        } catch (_) {}
+      }
+      watchedDocs.clear();
       clickWatchAttached = false;
     }
     clearTimeout(scanTimer);
@@ -88,13 +141,22 @@
     if (!applyEnabled) return;
     if (!cachedReplies || !Object.keys(cachedReplies).length) return;
 
-    const roots = collectPopupRoots();
+    const open = findOpenReplyEditor();
+    if (open) {
+      tryFill(open.panel, open.editor, open.reviewId);
+      return;
+    }
+    const replyBodies = frameDocs()
+      .map((doc) => doc.body)
+      .filter((body) => body && /판매자답글/.test((body.innerText || '').replace(/\s+/g, '')));
+    const roots = collectPopupRoots(replyBodies);
     for (const root of roots) {
+      if (!/판매자답글|답글내용/.test((root.innerText || '').replace(/\s+/g, ''))) continue;
       tryFill(root);
     }
   }
 
-  function collectPopupRoots() {
+  function collectPopupRoots(replyBodies) {
     const selectors = [
       '[role="dialog"]',
       '.modal',
@@ -112,20 +174,78 @@
 
     const found = new Set();
     for (const sel of selectors) {
-      document.querySelectorAll(sel).forEach((el) => {
+      queryAllFrames(sel).forEach((el) => {
         if (isVisible(el)) found.add(el);
       });
     }
 
     if (found.size === 0) {
-      found.add(document.body);
+      replyBodies.forEach((body) => found.add(body));
     }
 
     return [...found];
   }
 
-  function tryFill(root) {
-    const reviewId = extractReviewId(root);
+  function findOpenReplyEditor() {
+    const editors = queryAllFrames('textarea, [contenteditable="true"], [role="textbox"]').filter(
+      isVisible
+    );
+    const preferred = editors.filter((el) =>
+      /정성|반복적인|답글|답변/.test(
+        `${el.placeholder || ''} ${el.getAttribute('aria-label') || ''} ${el.title || ''}`
+      )
+    );
+    for (const editor of preferred) {
+      const hit = reviewIdNearEditor(editor);
+      if (hit) return { panel: hit.panel, editor, reviewId: hit.reviewId };
+    }
+    const ranked = editors
+      .map((editor) => ({ editor, panel: panelForEditor(editor) }))
+      .filter((item) => item.panel)
+      .sort((a, b) => (a.panel.innerText || '').length - (b.panel.innerText || '').length);
+    for (const { editor, panel } of ranked) {
+      const reviewId = extractReviewId(panel);
+      if (!reviewId) continue;
+      return { panel, editor, reviewId };
+    }
+    return null;
+  }
+
+  function reviewIdNearEditor(editor) {
+    const doc = editor.ownerDocument;
+    let node = editor.parentElement;
+    while (node && node !== doc.body && node !== doc.documentElement) {
+      const text = node.innerText || '';
+      const ids = [...text.matchAll(/글\s*번\s*호\s*[:：]?\s*(\d{8,})/g)].map((m) => m[1]);
+      const unique = [...new Set(ids)];
+      if (unique.length === 1) return { panel: node, reviewId: unique[0] };
+      if (unique.length > 1) return null;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  function panelForEditor(editor) {
+    const doc = editor.ownerDocument;
+    let node = editor.parentElement;
+    while (node && node !== doc.body && node !== doc.documentElement) {
+      const text = node.innerText || '';
+      const compact = text.replace(/\s+/g, '');
+      const isReplyPanel = compact.includes('판매자답글') || compact.includes('답글내용');
+      if (isReplyPanel) {
+        const ids = [...text.matchAll(/#\s*(\d{8,})/g)].map((m) => m[1]);
+        const unique = new Set(ids);
+        if (unique.size > 1) return null;
+        const labeled = text.match(/글\s*번\s*호\s*[:：]?\s*(\d{8,})/);
+        if (unique.size === 1 || labeled) return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  function tryFill(root, editor, knownId) {
+    const reviewId = knownId || extractReviewId(root);
     if (!reviewId) return;
 
     if (
@@ -137,20 +257,24 @@
 
     const reply = lookupReply(reviewId);
     if (!reply) {
-      showToast(`글번호 ${reviewId} 저장 답변 없음`, 'warn');
+      if (!missingReplyToasted.has(reviewId)) {
+        missingReplyToasted.add(reviewId);
+        showToast(`글번호 ${reviewId} 저장 답변 없음`, 'warn');
+      }
       return;
     }
 
-    const textarea = findReplyTextarea(root);
+    const textarea = editor || findReplyTextarea(root);
     if (!textarea) return;
 
-    if (textarea.value.trim() === reply.trim()) {
+    if (readEditorValue(textarea).trim() === reply.trim()) {
       root.setAttribute(FILLED_ATTR, '1');
       root.setAttribute(FILLED_ID_ATTR, reviewId);
       return;
     }
 
     setTextareaValue(textarea, reply);
+    if (readEditorValue(textarea).trim() !== reply.trim()) return;
     root.setAttribute(FILLED_ATTR, '1');
     root.setAttribute(FILLED_ID_ATTR, reviewId);
     if (typeof ssShowFillToast === 'function') {
@@ -204,6 +328,7 @@
       /글\s*번\s*호\s*[:：]?\s*(\d+)/i,
       /리뷰\s*번\s*호\s*[:：]?\s*(\d+)/i,
       /review\s*(?:no|id|#)?\s*[:：]?\s*(\d+)/i,
+      /#\s*(\d{8,})/,
     ];
 
     for (const re of patterns) {
@@ -249,6 +374,7 @@
     const preferred =
       root.querySelector('textarea[placeholder*="정성"], textarea[title*="답글"]') ||
       findTextareaNearText(root, '판매자답글') ||
+      findTextareaNearText(root, '판매자 답글') ||
       findTextareaNearText(root, '답글 내용') ||
       findTextareaNearText(root, '답글내용');
     if (preferred && isVisible(preferred)) return preferred;
@@ -308,7 +434,9 @@
     const nodes = root.querySelectorAll('div, p, span, strong, label, td, th');
     for (const node of nodes) {
       const text = (node.innerText || '').replace(/\s+/g, ' ').trim();
-      if (!text.includes(labelText)) continue;
+      const compact = text.replace(/\s+/g, '');
+      const wanted = String(labelText || '').replace(/\s+/g, '');
+      if (!text.includes(labelText) && !compact.includes(wanted)) continue;
 
       const sameBlock = node.parentElement;
       if (sameBlock) {
@@ -326,36 +454,59 @@
     return null;
   }
 
+  function readEditorValue(el) {
+    if (!el) return '';
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') return el.value || '';
+    return el.innerText || el.textContent || '';
+  }
+
   function setTextareaValue(el, value) {
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+      try {
+        el.focus({ preventScroll: true });
+      } catch (_) {
+        el.focus();
+      }
+      const view = el.ownerDocument.defaultView || window;
       const proto =
         el.tagName === 'TEXTAREA'
-          ? window.HTMLTextAreaElement.prototype
-          : window.HTMLInputElement.prototype;
+          ? view.HTMLTextAreaElement.prototype
+          : view.HTMLInputElement.prototype;
       const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-      if (setter) {
-        setter.call(el, value);
-      } else {
-        el.value = value;
+      const prev = el.value;
+      if (setter) setter.call(el, value);
+      else el.value = value;
+      const tracker = el._valueTracker;
+      if (tracker && typeof tracker.setValue === 'function') {
+        tracker.setValue(prev == null ? '' : String(prev));
       }
-      el.focus();
-      el.select?.();
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      el.dispatchEvent(new Event('blur', { bubbles: true }));
+      el.dispatchEvent(new view.Event('input', { bubbles: true }));
+      el.dispatchEvent(new view.Event('change', { bubbles: true }));
+      if ((el.value || '') !== value) {
+        try {
+          el.focus();
+          el.select();
+          el.ownerDocument.execCommand('insertText', false, value);
+        } catch (_) {}
+      }
+      try {
+        const len = String(el.value || value || '').length;
+        el.setSelectionRange(len, len);
+      } catch (_) {}
       return;
     }
 
     if (el.isContentEditable) {
       el.focus();
       el.textContent = value;
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
+      const view = el.ownerDocument.defaultView || window;
+      el.dispatchEvent(new view.InputEvent('input', { bubbles: true, data: value }));
     }
   }
 
   function isVisible(el) {
     if (!el || !el.getBoundingClientRect) return false;
-    const style = window.getComputedStyle(el);
+    const style = (el.ownerDocument?.defaultView || window).getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
