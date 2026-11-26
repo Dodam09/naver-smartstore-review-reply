@@ -56,7 +56,13 @@ const {
 const { recoverBillingOrder } = await import('../billing-recovery.js');
 const { chargeAndApplyRenewal } = await import('../renewal.js');
 const { cancelUserSubscriptionAtPeriodEnd, scheduleDowngrade } = await import('../subscription.js');
-const { getUsageSummary, recordUsage, resetUserLocksForTests } = await import('../usage.js');
+const {
+  AUTO_TONE_DAILY_LIMIT,
+  getUsageSummary,
+  recordUsage,
+  resetAutoToneForTests,
+  resetUserLocksForTests,
+} = await import('../usage.js');
 
 function geminiJson(text) {
   return JSON.stringify({
@@ -161,6 +167,7 @@ beforeEach(() => {
   process.env.GEMINI_TIMEOUT_MS = '2000';
   resetGeminiQueueForTests();
   resetUserLocksForTests();
+  resetAutoToneForTests();
   setSubscriptionFaultForTests(null);
   setUsageLogFaultForTests(null);
   setTossTransportForTests(null);
@@ -459,6 +466,73 @@ test('말투 분석은 성공 시에만 횟수가 오른다', async () => {
   });
   assert.equal(again.status, 429);
   assert.equal(again.data.code, 'USAGE_LIMIT');
+});
+
+test('자동 말투 분석은 말투 횟수를 쓰지 않고, 하루 한도를 넘으면 일반 분석처럼 센다', async () => {
+  const session = await createSession();
+  setGeminiFetchForTests(async () =>
+    fakeOk('짧고 공손한 문장으로 인사한 뒤 리뷰 내용에 맞춰 공감하고 감사로 마무리하세요. 이모지는 쓰지 않습니다.')
+  );
+  const samples = [
+    '안녕하세요 고객님 첫 구매 감사드려요 배송 늦어서 죄송합니다.',
+    '맛있게 드셨다니 기쁩니다 다음에도 좋은 상품으로 찾아뵙겠습니다.',
+  ];
+  for (let i = 0; i < AUTO_TONE_DAILY_LIMIT; i += 1) {
+    const auto = await request('/api/analyze-tone', {
+      method: 'POST',
+      token: session.token,
+      body: { context: 'review', samples, auto: true },
+    });
+    assert.equal(auto.status, 200);
+    assert.equal(auto.data.autoFree, true);
+    assert.equal(auto.data.usage.toneUsed, 0);
+  }
+
+  // 하루 한도를 넘긴 자동 분석은 무료 체험 1회를 쓴다
+  const overCap = await request('/api/analyze-tone', {
+    method: 'POST',
+    token: session.token,
+    body: { context: 'review', samples, auto: true },
+  });
+  assert.equal(overCap.status, 200);
+  assert.equal(overCap.data.autoFree, false);
+  assert.equal(overCap.data.usage.toneUsed, 1);
+
+  const manual = await request('/api/analyze-tone', {
+    method: 'POST',
+    token: session.token,
+    body: { context: 'review', samples },
+  });
+  assert.equal(manual.status, 429);
+  assert.equal(manual.data.code, 'USAGE_LIMIT');
+});
+
+test('자동 말투 분석이 실패하면 무료 횟수도 쓰지 않는다', async () => {
+  const session = await createSession();
+  setGeminiFetchForTests(async () => fakeStatus(500));
+  const samples = [
+    '안녕하세요 고객님 첫 구매 감사드려요 배송 늦어서 죄송합니다.',
+    '맛있게 드셨다니 기쁩니다 다음에도 좋은 상품으로 찾아뵙겠습니다.',
+  ];
+  for (let i = 0; i < AUTO_TONE_DAILY_LIMIT + 1; i += 1) {
+    const res = await request('/api/analyze-tone', {
+      method: 'POST',
+      token: session.token,
+      body: { context: 'review', samples, auto: true },
+    });
+    assert.notEqual(res.status, 200);
+  }
+  setGeminiFetchForTests(async () =>
+    fakeOk('짧고 공손한 문장으로 인사한 뒤 리뷰 내용에 맞춰 공감하고 감사로 마무리하세요. 이모지는 쓰지 않습니다.')
+  );
+  const ok = await request('/api/analyze-tone', {
+    method: 'POST',
+    token: session.token,
+    body: { context: 'review', samples, auto: true },
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.autoFree, true);
+  assert.equal(ok.data.usage.toneUsed, 0);
 });
 
 test('결제 설정 조회 응답이 깨지지 않는다', async () => {

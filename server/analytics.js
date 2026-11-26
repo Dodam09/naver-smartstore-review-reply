@@ -14,6 +14,8 @@ const ALLOWED_EVENTS = new Set([
   'fetch_success',
   'fetch_fail',
   'generate_success',
+  'auto_tone_success',
+  'auto_tone_fail',
 ]);
 
 export function recordAnalyticsEvent({ installId, event, userId = null, extensionVersion = null, meta = null }) {

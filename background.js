@@ -378,6 +378,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'AUTO_TONE_FROM_SELLER_JOB') {
+    runAutoToneFromSellerJob(message.payload || {})
+      .then((result) => sendResponse({ ok: true, ...result }))
+      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
+    return true;
+  }
+
   if (message.type === 'FETCH_SELLER_REPLY_CATALOG_JOB') {
     const catalogDays = clampLookupDays(message.payload?.days, { min: 0, max: 730, fallback: 7 });
     relaySellerTabMessage(
@@ -1041,8 +1048,10 @@ async function analyzeToneSamples(payload) {
       context,
       model: model || CONFIG.GEMINI_MODEL,
       previousToneProfile: payload.previousToneProfile || null,
+      auto: payload.auto === true,
     });
     return {
+      autoFree: !!data.autoFree,
       prompt: data.prompt,
       toneProfile: data.toneProfile || null,
       usedFallback: !!data.usedFallback,
@@ -1919,6 +1928,33 @@ async function runFetchSellerSamplesJob(payload) {
     });
     throw err;
   }
+}
+
+/**
+ * 첫 리뷰 가져오기 때: 판매자센터의 예전 답글을 모아 리뷰 말투를 자동으로 만든다.
+ * 서버는 auto 분석을 말투 분석 횟수에서 빼 준다(하루 한도 있음).
+ */
+async function runAutoToneFromSellerJob(payload) {
+  const days = clampLookupDays(payload.days, { min: 0, max: 730, fallback: 180 });
+  const fetched = await runFetchSellerSamplesJob({ days, maxSamples: 15 });
+  const samples = Array.isArray(fetched?.samples) ? fetched.samples : [];
+  if (samples.length < 2) {
+    throw new Error('예전 답글이 2개 미만이라 말투를 자동으로 만들 수 없어요.');
+  }
+  const result = await runAnalyzeToneJob({
+    samples,
+    context: 'review',
+    auto: true,
+    apiKey: payload.apiKey || '',
+    model: payload.model || CONFIG.GEMINI_MODEL,
+  });
+  const sampleCount = result.sampleCount || samples.length;
+  await patchSampleFlow({
+    source: 'seller-auto',
+    sourceLabel: `최근 답글 자동 (${sampleCount}개)`,
+    loadedCount: samples.length,
+  });
+  return { sampleCount, autoFree: !!result.autoFree };
 }
 
 async function runAnalyzeToneJob(payload) {

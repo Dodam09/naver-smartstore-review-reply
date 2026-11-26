@@ -100,3 +100,34 @@ export function withUserLock(userId, fn) {
 export function resetUserLocksForTests() {
   userLocks.clear();
 }
+
+/**
+ * 첫 리뷰 가져오기 때 확장이 자동으로 하는 말투 분석은 말투 분석 횟수에서 빼 준다.
+ * 'auto' 표시만으로 무제한 무료가 되지 않도록 계정당 하루 몇 번까지만 허용한다.
+ * 서버 메모리에만 세므로 DB 구조는 바뀌지 않는다(서버가 다시 켜지면 0부터 다시 센다).
+ */
+export const AUTO_TONE_DAILY_LIMIT = 3;
+const autoToneUses = new Map();
+
+function seoulDay(now = new Date()) {
+  return new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+}
+
+export function canUseFreeAutoTone(userId, now = new Date()) {
+  const entry = autoToneUses.get(String(userId));
+  if (!entry || entry.day !== seoulDay(now)) return true;
+  return entry.count < AUTO_TONE_DAILY_LIMIT;
+}
+
+export function noteFreeAutoTone(userId, now = new Date()) {
+  const key = String(userId);
+  const day = seoulDay(now);
+  const entry = autoToneUses.get(key);
+  const count = entry && entry.day === day ? entry.count + 1 : 1;
+  autoToneUses.set(key, { day, count });
+  return count;
+}
+
+export function resetAutoToneForTests() {
+  autoToneUses.clear();
+}

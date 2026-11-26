@@ -118,7 +118,15 @@ import {
 } from './prompts.js';
 import { SubscriptionError, cancelUserSubscriptionAtPeriodEnd, clearPendingDowngrade, undoCancelSubscription } from './subscription.js';
 import { startRenewalScheduler } from './renewal.js';
-import { assertWithinLimit, getUsageSummary, recordUsage, UsageLimitError, withUserLock } from './usage.js';
+import {
+  assertWithinLimit,
+  canUseFreeAutoTone,
+  getUsageSummary,
+  noteFreeAutoTone,
+  recordUsage,
+  UsageLimitError,
+  withUserLock,
+} from './usage.js';
 import { devApiBypassEnabled, readDevApiSecret } from './dev-auth.js';
 import {
   buildAuthorizeUrl,
@@ -885,7 +893,10 @@ app.post('/api/admin/orders/:id/refund', requireAdmin, async (req, res) => {
 app.post('/api/analyze-tone', authenticate, async (req, res) => {
   const signal = attachClientAbort(req, res);
   const work = async () => {
-    if (req.auth.mode === 'user') {
+    // 확장이 첫 가져오기 때 자동으로 하는 분석은 하루 몇 번까지 횟수에서 빼 준다.
+    const autoFree =
+      req.auth.mode === 'user' && req.body?.auto === true && canUseFreeAutoTone(req.auth.user.id);
+    if (req.auth.mode === 'user' && !autoFree) {
       assertWithinLimit(
         req.auth.user.id,
         req.auth.user.planId,
@@ -944,7 +955,8 @@ app.post('/api/analyze-tone', authenticate, async (req, res) => {
 
     let usage;
     if (req.auth.mode === 'user') {
-      recordUsage(req.auth.user.id, 'tone', context, undefined, isReqSubscriptionActive(req));
+      if (autoFree) noteFreeAutoTone(req.auth.user.id);
+      else recordUsage(req.auth.user.id, 'tone', context, undefined, isReqSubscriptionActive(req));
       usage = getUsageSummary(
         req.auth.user.id,
         req.auth.user.planId,
@@ -960,6 +972,7 @@ app.post('/api/analyze-tone', authenticate, async (req, res) => {
       usedFallback: resolved.usedFallback,
       fallbackReason: resolved.fallbackReason || '',
       sampleCount: inquiryPairs.length >= 2 ? inquiryPairs.length : normalized.length,
+      autoFree,
       usage: usage || null,
     });
   };

@@ -286,10 +286,12 @@ async function init() {
       if (ok) openInquiryWorkPage();
     });
   });
-  els.selectBtn.addEventListener('click', () => {
-    ensureStyleOrFocus('review').then((ok) => {
-      if (ok) openWorkPage();
-    });
+  els.selectBtn.addEventListener('click', async () => {
+    // 말투가 아직 없으면 예전 답글로 자동으로 만든 뒤 진행 (이미 만드는 중이면 끝날 때까지 기다림)
+    if (autoToneRunning) setStatus('예전 답글로 내 말투를 만드는 중이에요. 끝나면 바로 열어요…');
+    await maybeAutoTone().catch(() => false);
+    const ok = await ensureStyleOrFocus('review');
+    if (ok) openWorkPage();
   });
   els.clearBtn.addEventListener('click', onClearStorage);
   els.headerTourBtn?.addEventListener('click', async () => {
@@ -1267,15 +1269,102 @@ function promptMissingStyle(channel) {
   focusStyleSetup(channel);
   if (typeof showUxToast === 'function') {
     showUxToast({
-      title: '먼저 답변 스타일을 만들어 주세요',
+      title: '먼저 말투를 만들어 주세요',
       body: isInquiry
         ? '문의 답글을 만들려면 응대 지침이 필요해요. 이 버튼을 누르면 기존 답변을 고를 수 있어요.'
-        : '리뷰 답글을 만들려면 내 말투 지침이 필요해요. 이 버튼을 누르면 기존 답글을 고를 수 있어요.',
+        : '예전 답글이 부족해 말투를 자동으로 만들지 못했어요. 이 버튼으로 답글을 고르거나, 「말투 설정」에서 답글을 붙여넣어 만들 수 있어요.',
       actionLabel: isInquiry ? '기존 답변으로 만들기' : '기존 답글로 만들기',
       onAction: () => (isInquiry ? openInquiryStylePickPage() : openStylePickPage()),
       ms: 12000,
     });
   }
+}
+
+/* ---------- 자동 말투: 첫 리뷰 가져오기 때 예전 답글로 리뷰 말투를 만든다 ---------- */
+const AUTO_TONE_STATE_KEY = 'smartstoreAutoToneV1';
+const AUTO_TONE_RETRY_MS = 10 * 60 * 1000; // 일시 오류 뒤 다시 시도까지
+const AUTO_TONE_FEW_RETRY_MS = 7 * 24 * 60 * 60 * 1000; // 예전 답글이 부족했을 때
+let autoToneRunning = null;
+
+function isFewSamplesError(msg) {
+  return /2개 미만|2건 미만|답글 등록 리뷰가 없|본문을 읽지 못/.test(String(msg || ''));
+}
+
+function sendRuntimeJob(message) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(message, (response) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+        return;
+      }
+      if (!response?.ok) {
+        reject(new Error(response?.error || '요청 실패'));
+        return;
+      }
+      resolve(response);
+    });
+  });
+}
+
+/**
+ * 리뷰 말투가 없고 로그인돼 있으면 한 번 자동으로 만든다.
+ * 이미 만드는 중이면 그 작업을 돌려주고, 할 필요가 없으면 false.
+ */
+async function maybeAutoTone() {
+  if (autoToneRunning) return autoToneRunning;
+  const data = await storageGet([CONFIG.SETTINGS_KEY, AUTO_TONE_STATE_KEY]);
+  const settings = data[CONFIG.SETTINGS_KEY] || {};
+  if (isStyleConfigured(settings, 'review')) return false;
+  const session = typeof loadAuthSession === 'function' ? await loadAuthSession().catch(() => null) : null;
+  if (!session?.token) return false;
+  const last = data[AUTO_TONE_STATE_KEY] || {};
+  const waitMs = last.reason === 'few' ? AUTO_TONE_FEW_RETRY_MS : AUTO_TONE_RETRY_MS;
+  if (last.at && !last.ok && Date.now() - last.at < waitMs) return false;
+
+  autoToneRunning = (async () => {
+    setStatus('예전에 단 답글로 내 말투를 만드는 중이에요… (20초쯤 걸려요)');
+    try {
+      const res = await sendRuntimeJob({
+        type: 'AUTO_TONE_FROM_SELLER_JOB',
+        payload: { days: 180, apiKey: settings.apiKey || '', model: CONFIG.GEMINI_MODEL },
+      });
+      const count = Number(res.sampleCount) || 0;
+      await storageSet({ [AUTO_TONE_STATE_KEY]: { at: Date.now(), ok: true, count } });
+      setStatus(`최근 답글 ${count}개로 내 말투를 만들었어요. 「말투 설정」에서 보고 바꿀 수 있어요.`);
+      if (typeof trackAnalyticsEvent === 'function') {
+        trackAnalyticsEvent('auto_tone_success', { channel: 'review', count, free: !!res.autoFree });
+      }
+      if (typeof showUxToast === 'function') {
+        showUxToast({
+          title: '내 말투를 만들었어요',
+          body: `예전에 단 답글 ${count}개를 보고 배운 말투로 답글을 만들어요.`,
+          actionLabel: '말투 보기',
+          onAction: () => {
+            switchTab('work');
+            setReviewPanelMode('style');
+          },
+          ms: 9000,
+        });
+      }
+      return true;
+    } catch (err) {
+      const msg = err?.message || String(err);
+      const few = isFewSamplesError(msg);
+      await storageSet({ [AUTO_TONE_STATE_KEY]: { at: Date.now(), ok: false, reason: few ? 'few' : 'error' } });
+      setStatus(
+        few
+          ? '예전 답글이 부족해 말투를 자동으로 만들지 못했어요. 「말투 설정」에서 답글을 골라 만들 수 있어요.'
+          : `말투를 자동으로 만들지 못했어요. 「말투 설정」에서 직접 만들 수 있어요. (${msg})`
+      );
+      if (typeof trackAnalyticsEvent === 'function') {
+        trackAnalyticsEvent('auto_tone_fail', { channel: 'review', reason: few ? 'few' : 'error', error: msg.slice(0, 120) });
+      }
+      return false;
+    }
+  })().finally(() => {
+    autoToneRunning = null;
+  });
+  return autoToneRunning;
 }
 
 async function ensureStyleOrFocus(channel) {
@@ -1592,6 +1681,8 @@ async function onFetchFromSeller() {
     if (typeof trackAnalyticsEvent === 'function') {
       trackAnalyticsEvent('fetch_success', { channel: 'review', count: Number(response?.rows?.length || response?.count || 0) });
     }
+    // 첫 가져오기: 말투가 없으면 예전 답글로 바로 만들어 둔다 (기다리지 않음)
+    void maybeAutoTone().catch(() => {});
   } catch (err) {
     const msg = err.message || String(err);
     if (typeof trackAnalyticsEvent === 'function') {
