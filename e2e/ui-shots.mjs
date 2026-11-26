@@ -92,6 +92,12 @@ try {
   await page.click('#tabReview').catch(() => {});
   await page.waitForTimeout(800);
   await page.screenshot({ path: path.join(OUT, `ui-${label}-review.png`) });
+  await page.evaluate(() =>
+    window.ssShowFillHowto?.({ channel: 'review', count: 3, hasBulk: true, hintId: '' })
+  );
+  await page.waitForTimeout(2200);
+  await page.screenshot({ path: path.join(OUT, `ui-${label}-howto.png`) });
+  await page.evaluate(() => window.ssHideFillHowto?.());
 
   await page.setViewportSize({ width: 420, height: 860 });
   await page.goto(`chrome-extension://${extId}/popup.html`);
