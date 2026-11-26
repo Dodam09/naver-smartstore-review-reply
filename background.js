@@ -17,6 +17,8 @@ let stopRequested = false;
 let inquiryStopRequested = false;
 let abortController = null;
 let inquiryAbortController = null;
+let reviewStarting = false;
+let inquiryStarting = false;
 
 function enableSidePanelOnActionClick() {
   if (!chrome.sidePanel?.setPanelBehavior) return;
@@ -165,7 +167,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'START_GENERATE') {
-    if (isRunning) {
+    if (isRunning || reviewStarting) {
       sendResponse({ ok: false, error: '이미 답변 생성이 진행 중입니다.' });
       return false;
     }
@@ -176,6 +178,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return false;
     }
 
+    reviewStarting = true;
     (async () => {
       try {
         const check = await ensureReplyGenerationAllowed(rows.length);
@@ -222,6 +225,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         isRunning = false;
         abortController = null;
         sendResponse({ ok: false, error: err.message || '시작 실패' });
+      } finally {
+        reviewStarting = false;
       }
     })();
 
@@ -249,7 +254,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'START_GENERATE_INQUIRIES') {
-    if (isInquiryRunning) {
+    if (isInquiryRunning || inquiryStarting) {
       sendResponse({ ok: false, error: '이미 문의 답변 생성이 진행 중입니다.' });
       return false;
     }
@@ -262,6 +267,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
     const progressKey = CONFIG.INQUIRY_PROGRESS_KEY || 'smartstoreInquiryJobProgress';
 
+    inquiryStarting = true;
     (async () => {
       try {
         const estimatedAiCount = rows.filter((row) => !isLogisticsInquiry(row)).length;
@@ -315,6 +321,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         isInquiryRunning = false;
         inquiryAbortController = null;
         sendResponse({ ok: false, error: err.message || '시작 실패' });
+      } finally {
+        inquiryStarting = false;
       }
     })();
 
@@ -430,9 +438,8 @@ async function runGenerate(payload) {
     );
   }
 
+  if (!abortController) abortController = new AbortController();
   isRunning = true;
-  stopRequested = false;
-  abortController = new AbortController();
   const signal = abortController.signal;
   const total = rows.length;
   let success = 0;
@@ -605,7 +612,8 @@ async function runGenerateInquiries(payload) {
   const applyKey = CONFIG.INQUIRY_APPLY_ENABLED_KEY || 'smartstoreInquiryApplyEnabled';
   const draftKey = CONFIG.INQUIRY_DRAFT_KEY || 'smartstoreInquiryDraft';
   const total = rows.length;
-  const signal = inquiryAbortController?.signal;
+  if (!inquiryAbortController) inquiryAbortController = new AbortController();
+  const signal = inquiryAbortController.signal;
 
   try {
     await updateInquiryProgress({

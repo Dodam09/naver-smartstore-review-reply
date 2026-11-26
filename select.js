@@ -41,6 +41,9 @@ let selectedIds = new Set();
 let parseMeta = {};
 let filterText = '';
 let isGenerating = false;
+let generateStarting = false;
+let lastOwnDraftStamp = 0;
+let draftReloadPending = false;
 let lastHandledFinishedAt = null;
 
 let draftItems = [];
@@ -83,6 +86,15 @@ async function init() {
   els.bulkSubmitBtn.addEventListener('click', onBulkSubmit);
 
   chrome.storage.onChanged.addListener(onStorageChanged);
+  document.addEventListener('focusout', (event) => {
+    if (!event.target?.classList?.contains('reply-input')) return;
+    setTimeout(async () => {
+      if (!draftReloadPending || isEditingReply()) return;
+      clearTimeout(saveTimer);
+      await saveDraft(false);
+      flushPendingDraftReload();
+    }, 0);
+  });
   await loadData();
   await loadReplyUsageCache();
   refreshJobStatus();
@@ -305,11 +317,13 @@ function resolveLookupDays() {
 }
 
 function isAnswered(id) {
-  const key = String(id);
-  if (liveRepliedIds.has(key)) return true;
-  const submittedAt = recentSubmitAt.get(key);
-  if (submittedAt && Date.now() - submittedAt < 60000) return true;
-  if (!statusKnown && submittedIds.has(key)) return true;
+  const keys = [...new Set([String(id), normalizeId(id)])].filter(Boolean);
+  for (const key of keys) {
+    if (liveRepliedIds.has(key)) return true;
+    const submittedAt = recentSubmitAt.get(key);
+    if (submittedAt && Date.now() - submittedAt < 60000) return true;
+    if (!statusKnown && submittedIds.has(key)) return true;
+  }
   return false;
 }
 
@@ -410,7 +424,7 @@ function updateSelectCounts() {
   }
 
   els.generateBtn.textContent = selected > 0 ? `AI로 답글 만들기 (${selected}건)` : 'AI로 답글 만들기';
-  els.generateBtn.disabled = isGenerating || selected === 0 || overLimit;
+  els.generateBtn.disabled = isGenerating || generateStarting || selected === 0 || overLimit;
   els.generateBtn.title = overLimit ? limitHint : '';
   els.stopBtn.hidden = !isGenerating;
   els.stopBtn.disabled = !isGenerating;
@@ -561,7 +575,7 @@ async function saveDraft(showMessage = false) {
     [CONFIG.DRAFT_KEY]: {
       items: draftItems,
       submittedIds: [...submittedIds],
-      updatedAt: Date.now(),
+      updatedAt: stampDraft(),
     },
   };
 
@@ -580,6 +594,22 @@ async function saveDraft(showMessage = false) {
   if (showMessage) {
     showBanner('잠깐 저장했어요.', 'info');
   }
+}
+
+function stampDraft() {
+  lastOwnDraftStamp = Date.now();
+  return lastOwnDraftStamp;
+}
+
+function isEditingReply() {
+  const active = document.activeElement;
+  return !!(active && active.classList?.contains('reply-input'));
+}
+
+function flushPendingDraftReload() {
+  if (!draftReloadPending || isEditingReply()) return;
+  draftReloadPending = false;
+  loadDraftAndRender();
 }
 
 function scheduleSaveDraft() {
@@ -619,7 +649,7 @@ async function onConfirmAll() {
     [CONFIG.DRAFT_KEY]: {
       items: draftItems,
       submittedIds: [...submittedIds],
-      updatedAt: Date.now(),
+      updatedAt: stampDraft(),
     },
     [CONFIG.APPLY_ENABLED_KEY]: true,
   });
@@ -667,6 +697,7 @@ function openOrFocusSellerPage(kind) {
 }
 
 async function onBulkSubmit() {
+  if (isBulkSubmitting) return;
   draftItems = collectItemsFromUi();
   const pending = getPendingSubmitItems();
 
@@ -695,7 +726,10 @@ async function onBulkSubmit() {
   await executeBulkSubmit(pending);
 }
 
-async function executeBulkSubmit(pending) {
+async function executeBulkSubmit(candidates) {
+  if (isBulkSubmitting) return;
+  const pending = candidates.filter((item) => !isAnswered(item.id));
+  if (!pending.length) return;
   isBulkSubmitting = true;
   updateReviewStats();
   showSubmitProgress(0, pending.length, '일괄 등록 준비 중...');
@@ -713,8 +747,11 @@ async function executeBulkSubmit(pending) {
     }
 
     for (const id of response.success || []) {
-      submittedIds.add(String(id));
-      recentSubmitAt.set(String(id), Date.now());
+      for (const key of new Set([String(id), normalizeId(id)])) {
+        if (!key) continue;
+        submittedIds.add(key);
+        recentSubmitAt.set(key, Date.now());
+      }
     }
     paintReplyBadges();
     setTimeout(refreshReplyStatus, 3000);
@@ -723,7 +760,7 @@ async function executeBulkSubmit(pending) {
       [CONFIG.DRAFT_KEY]: {
         items: draftItems,
         submittedIds: [...submittedIds],
-        updatedAt: Date.now(),
+        updatedAt: stampDraft(),
       },
       [CONFIG.APPLY_ENABLED_KEY]: false,
     });
@@ -821,6 +858,18 @@ async function saveSelection() {
 }
 
 async function onGenerate() {
+  if (isGenerating || generateStarting) return;
+  generateStarting = true;
+  updateSelectCounts();
+  try {
+    await startGenerate();
+  } finally {
+    generateStarting = false;
+    updateSelectCounts();
+  }
+}
+
+async function startGenerate() {
   const selectedRows = parsedRows.filter((row) => selectedIds.has(row.id));
   if (!selectedRows.length) return;
 
@@ -1015,10 +1064,14 @@ function onStorageChanged(changes, area) {
   if (changes[CONFIG.PARSE_CACHE_KEY]) {
     loadData();
   }
-  if (changes[CONFIG.DRAFT_KEY] || changes[CONFIG.APPLY_ENABLED_KEY]) {
-    loadDraftAndRender();
-    if (activeTab === 'review') {
-      renderReview();
+  const draftChange = changes[CONFIG.DRAFT_KEY];
+  const ownDraftWrite =
+    draftChange && draftChange.newValue?.updatedAt === lastOwnDraftStamp;
+  if ((draftChange && !ownDraftWrite) || changes[CONFIG.APPLY_ENABLED_KEY]) {
+    if (isEditingReply()) {
+      draftReloadPending = true;
+    } else {
+      loadDraftAndRender();
     }
   }
   if (changes[CONFIG.PROGRESS_KEY]) {

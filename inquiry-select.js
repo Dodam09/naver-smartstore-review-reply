@@ -49,6 +49,9 @@ let selectedIds = new Set();
 let parseMeta = {};
 let filterText = '';
 let isGenerating = false;
+let generateStarting = false;
+let lastOwnDraftStamp = 0;
+let draftReloadPending = false;
 let lastHandledFinishedAt = null;
 let draftItems = [];
 let applyEnabled = false;
@@ -83,6 +86,16 @@ async function init() {
   els.confirmBtn.addEventListener('click', onConfirmAll);
 
   chrome.storage.onChanged.addListener(onStorageChanged);
+  document.addEventListener('focusout', (event) => {
+    if (!event.target?.classList?.contains('reply-input')) return;
+    setTimeout(async () => {
+      if (!draftReloadPending || isEditingReply()) return;
+      clearTimeout(saveTimer);
+      await saveDraft(false);
+      draftReloadPending = false;
+      loadDraftAndRender();
+    }, 0);
+  });
   await loadData();
   await loadReplyUsageCache();
   refreshJobStatus();
@@ -385,7 +398,7 @@ function updateSelectCounts() {
   }
 
   els.generateBtn.textContent = selected > 0 ? `AI로 답글 만들기 (${selected}건)` : 'AI로 답글 만들기';
-  els.generateBtn.disabled = isGenerating || selected === 0 || overLimit;
+  els.generateBtn.disabled = isGenerating || generateStarting || selected === 0 || overLimit;
   els.generateBtn.title = overLimit ? limitHint : '';
   els.stopBtn.hidden = !isGenerating;
   els.stopBtn.disabled = !isGenerating;
@@ -610,7 +623,7 @@ async function onRegenerateDraftItem(id, buttonEl) {
       );
       applyEnabled = false;
       await storageSet({
-        [DRAFT_KEY]: { items: draftItems, updatedAt: Date.now() },
+        [DRAFT_KEY]: { items: draftItems, updatedAt: stampDraft() },
         [APPLY_KEY]: false,
       });
       renderReview();
@@ -652,7 +665,7 @@ async function saveDraft(showMessage = false) {
   }
 
   const updates = {
-    [DRAFT_KEY]: { items: draftItems, updatedAt: Date.now() },
+    [DRAFT_KEY]: { items: draftItems, updatedAt: stampDraft() },
     [STORAGE_KEY]: replies,
   };
 
@@ -676,6 +689,16 @@ async function saveDraft(showMessage = false) {
       'info'
     );
   }
+}
+
+function stampDraft() {
+  lastOwnDraftStamp = Date.now();
+  return lastOwnDraftStamp;
+}
+
+function isEditingReply() {
+  const active = document.activeElement;
+  return !!(active && active.classList?.contains('reply-input'));
 }
 
 function scheduleSaveDraft() {
@@ -715,7 +738,7 @@ async function onConfirmAll() {
   }
 
   await storageSet({
-    [DRAFT_KEY]: { items: draftItems, updatedAt: Date.now() },
+    [DRAFT_KEY]: { items: draftItems, updatedAt: stampDraft() },
   });
   const learned = await persistLearnedInquiryGuidelines(draftItems);
   await syncInquiryApplyFromDraft();
@@ -817,6 +840,18 @@ async function saveSelection() {
 }
 
 async function onGenerate() {
+  if (isGenerating || generateStarting) return;
+  generateStarting = true;
+  updateSelectCounts();
+  try {
+    await startGenerate();
+  } finally {
+    generateStarting = false;
+    updateSelectCounts();
+  }
+}
+
+async function startGenerate() {
   const selectedRows = parsedRows.filter((row) => selectedIds.has(row.id));
   if (!selectedRows.length) return;
 
@@ -1032,9 +1067,11 @@ function refreshJobStatus() {
 function onStorageChanged(changes, area) {
   if (area !== 'local') return;
   if (changes[PARSE_CACHE_KEY]) loadData();
-  if (changes[DRAFT_KEY] || changes[APPLY_KEY]) {
-    loadDraftAndRender();
-    if (activeTab === 'review') renderReview();
+  const draftChange = changes[DRAFT_KEY];
+  const ownDraftWrite = draftChange && draftChange.newValue?.updatedAt === lastOwnDraftStamp;
+  if ((draftChange && !ownDraftWrite) || changes[APPLY_KEY]) {
+    if (isEditingReply()) draftReloadPending = true;
+    else loadDraftAndRender();
   }
   if (changes[PROGRESS_KEY]) refreshJobStatus();
   if (changes[AUTH_STORAGE_KEY]) syncReplyUsageFromStorage();

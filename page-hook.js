@@ -37,7 +37,7 @@
       var prev = localStorage.getItem(INQUIRY_OPEN_ID_KEY);
       localStorage.setItem(INQUIRY_OPEN_ID_KEY, m[1]);
       if (prev === m[1]) return;
-      window.postMessage({ type: 'SS_INQUIRY_OPEN_ID', id: m[1] }, '*');
+      window.postMessage({ type: 'SS_INQUIRY_OPEN_ID', id: m[1] }, location.origin);
     } catch (e) {}
   }
 
@@ -243,7 +243,7 @@
       }
       window.postMessage(
         { type: 'SS_REVIEW_URL', url: urlOut, method: methodOut },
-        '*'
+        location.origin
       );
     }
 
@@ -251,7 +251,7 @@
       try {
         localStorage.removeItem(SEARCH_KEY);
       } catch (e) {}
-      window.postMessage({ type: 'SS_REVIEW_URL_CLEARED', ok: true }, '*');
+      window.postMessage({ type: 'SS_REVIEW_URL_CLEARED', ok: true }, location.origin);
     }
 
     if (event.data.type === 'SS_REVIEW_SAVE_URL') {
@@ -262,33 +262,33 @@
           saveSearchEndpoint(saveUrl, saveMethod);
         }
       } catch (eSave) {}
-      window.postMessage({ type: 'SS_REVIEW_URL_SAVED', ok: true }, '*');
+      window.postMessage({ type: 'SS_REVIEW_URL_SAVED', ok: true }, location.origin);
     }
 
     if (event.data.type === 'SS_SUBMIT_GET_TEMPLATE') {
       window.postMessage(
         { type: 'SS_SUBMIT_TEMPLATE', template: localStorage.getItem(SUBMIT_KEY) },
-        '*'
+        location.origin
       );
     }
 
     if (event.data.type === 'SS_REVIEW_GET_DETAIL_TEMPLATE') {
       window.postMessage(
         { type: 'SS_REVIEW_DETAIL_TEMPLATE', template: localStorage.getItem(DETAIL_KEY) || null },
-        '*'
+        location.origin
       );
     }
 
     if (event.data.type === 'SS_INQUIRY_GET_LIST_BASE') {
       window.postMessage(
         { type: 'SS_INQUIRY_LIST_BASE', url: localStorage.getItem(INQUIRY_LIST_KEY) || null },
-        '*'
+        location.origin
       );
     }
 
     if (event.data.type === 'SS_INQUIRY_GET_OPEN_ID') {
       var openId = localStorage.getItem(INQUIRY_OPEN_ID_KEY) || null;
-      window.postMessage({ type: 'SS_INQUIRY_OPEN_ID', id: openId }, '*');
+      window.postMessage({ type: 'SS_INQUIRY_OPEN_ID', id: openId }, location.origin);
     }
   });
 })();

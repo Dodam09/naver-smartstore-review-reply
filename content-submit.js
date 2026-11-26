@@ -63,15 +63,24 @@
     const url = template.url;
     const body = buildSubmitBody(template, reviewId, reply);
 
-    const res = await fetch(url, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (err) {
+      if (err?.name === 'TimeoutError') {
+        throw new Error('응답이 없어요. 판매자센터에서 등록됐는지 먼저 확인한 뒤 다시 시도해 주세요.');
+      }
+      throw err;
+    }
 
     let json = null;
     try {

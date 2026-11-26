@@ -513,7 +513,9 @@ async function saveInquiryTestDraft(extra = {}) {
       statusDetail: String(els.inquiryTestBannerDetail?.textContent || ''),
       statusKind: String(els.inquiryTestBanner?.className || '').replace('test-banner', '').trim() || '',
       statusColor: els.inquiryTestStatus?.style?.color || '',
-      metaHtml: String(els.inquiryTestMeta?.innerHTML || ''),
+      metaChips: [...(els.inquiryTestMeta?.querySelectorAll('.test-meta-chip') || [])].map(
+        (chip) => chip.textContent || ''
+      ),
       panelMode: inquiryPanelMode,
       mainTab: 'inquiry',
       updatedAt: Date.now(),
@@ -541,12 +543,9 @@ async function restoreInquiryTestDraft() {
       setInquiryTestFeedback(
         draft.statusKind || (draft.statusColor?.includes('b91c') ? 'error' : draft.statusColor?.includes('9a67') ? 'warn' : 'ok'),
         String(draft.statusText),
-        String(draft.statusDetail || '')
+        String(draft.statusDetail || ''),
+        Array.isArray(draft.metaChips) ? draft.metaChips : []
       );
-    }
-    if (els.inquiryTestMeta && draft.metaHtml) {
-      els.inquiryTestMeta.hidden = false;
-      els.inquiryTestMeta.innerHTML = String(draft.metaHtml);
     }
   }
 
@@ -1399,7 +1398,7 @@ function updateFileSummary() {
   els.fileSummary.classList.add('visible');
   els.fileSummary.innerHTML = `
     <div><strong>${parsedRows.length}</strong>건 준비됨</div>
-    <div>${parseMeta?.fileName || '판매자센터'}</div>
+    <div>${escapeHtml(parseMeta?.fileName || '판매자센터')}</div>
     <div class="next-step">「다음」으로 답글 만들기 단계로 이동하세요</div>
   `;
   els.selectBtn.disabled = false;
@@ -2350,9 +2349,9 @@ async function renderAccountUi() {
     const accountLabel = session.displayName || session.email || '계정';
     const providerLabel = session.authProvider === 'kakao' ? '카카오' : '이메일';
     els.accountSummary.innerHTML = `
-      <div><strong>${accountLabel}</strong> <span style="color:#6b7280;font-size:12px;">(${providerLabel})</span></div>
-      <div>${planLabel}</div>
-      <div>${subText || '구독 정보 없음'}</div>
+      <div><strong>${escapeHtml(accountLabel)}</strong> <span class="muted-sm">(${providerLabel})</span></div>
+      <div>${escapeHtml(planLabel)}</div>
+      <div>${escapeHtml(subText || '구독 정보 없음')}</div>
       <div>${usageHtml}</div>
     `;
   }
@@ -2435,9 +2434,9 @@ async function renderPaymentHistory() {
       .slice(0, 8)
       .map((row) => {
         const refunded = row.status === 'refunded';
-        return `<div style="padding:6px 0;border-bottom:1px solid #eef1f6;font-size:12px;">
-          <div><strong>${row.kindLabel || row.kind}</strong> · ${row.planName || row.planId}${refunded ? ' · <span style="color:#b45309;">환불</span>' : ''}</div>
-          <div style="color:#6b7280;">${row.paidAt || '-'} · ${Number(row.amount || 0).toLocaleString()}원</div>
+        return `<div class="payment-row">
+          <div><strong>${escapeHtml(row.kindLabel || row.kind || '')}</strong> · ${escapeHtml(row.planName || row.planId || '')}${refunded ? ' · <span class="payment-refunded">환불</span>' : ''}</div>
+          <div class="muted-sm">${escapeHtml(row.paidAt || '-')} · ${Number(row.amount || 0).toLocaleString()}원</div>
         </div>`;
       })
       .join('');
@@ -2574,7 +2573,8 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function storageSet(data) {

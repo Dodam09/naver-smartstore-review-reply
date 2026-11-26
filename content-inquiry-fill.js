@@ -24,8 +24,37 @@
   let lastScanAt = 0;
   let openIdBurstTimer = null;
   let readyBannerShown = false;
+  let frameWatchTimer = null;
+  const watchedDocs = new Set();
   const warnedIds = new Set();
   const MIN_SCAN_INTERVAL_MS = 500;
+  const MIN_PARTIAL_MATCH_LENGTH = 15;
+
+  function frameDocs() {
+    const docs = [];
+    const visit = (doc, depth) => {
+      if (!doc || !doc.documentElement || docs.includes(doc)) return;
+      docs.push(doc);
+      if (depth >= 3) return;
+      for (const frame of doc.querySelectorAll('iframe, frame')) {
+        let inner = null;
+        try {
+          inner = frame.contentDocument;
+        } catch (_) {}
+        visit(inner, depth + 1);
+      }
+    };
+    visit(document, 0);
+    return docs;
+  }
+
+  function queryAllFrames(selector) {
+    return frameDocs().flatMap((doc) => [...doc.querySelectorAll(selector)]);
+  }
+
+  function isOwnPageMessage(event) {
+    return event.source === window && event.origin === location.origin;
+  }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -53,7 +82,7 @@
   });
 
   window.addEventListener('message', (event) => {
-    if (event.source !== window || event.data?.type !== 'SS_INQUIRY_OPEN_ID') return;
+    if (!isOwnPageMessage(event) || event.data?.type !== 'SS_INQUIRY_OPEN_ID') return;
     openInquiryId = normalizeId(event.data.id);
     activeInquiryId = openInquiryId;
     if (!applyEnabled) return;
@@ -73,16 +102,36 @@
     }
   }
 
+  function attachDocWatch(doc) {
+    if (watchedDocs.has(doc)) return;
+    doc.addEventListener('click', onDocumentClick, true);
+    watchedDocs.add(doc);
+  }
+
   function ensureClickWatching() {
+    frameDocs().forEach(attachDocWatch);
     if (clickWatchAttached) return;
-    document.addEventListener('click', onDocumentClick, true);
     window.addEventListener('popstate', onPopState);
+    frameWatchTimer = setInterval(() => {
+      const live = frameDocs();
+      for (const doc of watchedDocs) {
+        if (!live.includes(doc)) watchedDocs.delete(doc);
+      }
+      live.forEach(attachDocWatch);
+    }, 1000);
     clickWatchAttached = true;
   }
 
   function teardownWatching() {
     if (clickWatchAttached) {
-      document.removeEventListener('click', onDocumentClick, true);
+      for (const doc of watchedDocs) {
+        try {
+          doc.removeEventListener('click', onDocumentClick, true);
+        } catch (_) {}
+      }
+      watchedDocs.clear();
+      clearInterval(frameWatchTimer);
+      frameWatchTimer = null;
       window.removeEventListener('popstate', onPopState);
       clickWatchAttached = false;
     }
@@ -190,7 +239,7 @@
   }
 
   function getVisibleReplyTextareas() {
-    return [...document.querySelectorAll('textarea, [contenteditable="true"]')].filter(
+    return queryAllFrames('textarea, [contenteditable="true"]').filter(
       (el) => isVisible(el) && isReplyField(el)
     );
   }
@@ -212,10 +261,8 @@
     ];
 
     const found = new Set();
-    for (const sel of selectors) {
-      document.querySelectorAll(sel).forEach((el) => {
-        if (isVisible(el) && looksLikeInquiryBlock(el)) found.add(el);
-      });
+    for (const el of queryAllFrames(selectors.join(', '))) {
+      if (isVisible(el) && looksLikeInquiryBlock(el)) found.add(el);
     }
 
     return [...found];
@@ -227,19 +274,20 @@
   }
 
   function tryFillVisibleReplyTextareas() {
-    const textareas = document.querySelectorAll('textarea, [contenteditable="true"]');
+    const textareas = queryAllFrames('textarea, [contenteditable="true"]');
     for (const textarea of textareas) {
       if (!isVisible(textarea)) continue;
       if (textarea.getAttribute(FILLED_ATTR) === '1') continue;
       if (!isReplyField(textarea)) continue;
 
       const row = findInquiryRow(textarea);
+      const body = textarea.ownerDocument.body;
       const inquiryId =
-        resolveInquiryId(row) || activeInquiryId || openInquiryId || extractInquiryId(row || document.body);
+        resolveInquiryId(row) || activeInquiryId || openInquiryId || extractInquiryId(row || body);
 
       if (!inquiryId) continue;
 
-      tryFillTextarea(textarea, inquiryId, row || textarea.parentElement || document.body);
+      tryFillTextarea(textarea, inquiryId, row || textarea.parentElement || body);
     }
   }
 
@@ -256,7 +304,8 @@
 
   function tryFillTextarea(textarea, inquiryId, markRoot) {
     const id = normalizeId(inquiryId);
-    const root = markRoot || textarea.closest('tr, li, article, div, section') || document.body;
+    const root =
+      markRoot || textarea.closest('tr, li, article, div, section') || textarea.ownerDocument.body;
 
     if (
       textarea.getAttribute(FILLED_ATTR) === '1' &&
@@ -349,24 +398,19 @@
     const target = normalizeContent(content);
     if (!target || target.length < 4) return null;
 
+    const partialIds = new Set();
     for (const row of cachedInquiryRows) {
       const candidate = normalizeContent(row.content);
       if (!candidate) continue;
       if (candidate === target) return normalizeId(row.id);
-      if (target.includes(candidate) || candidate.includes(target)) return normalizeId(row.id);
-    }
-
-    for (const [id, reply] of Object.entries(cachedReplies || {})) {
-      void reply;
-      const cached = cachedInquiryRows.find((r) => normalizeId(r.id) === normalizeId(id));
-      if (!cached) continue;
-      const candidate = normalizeContent(cached.content);
-      if (candidate === target || target.includes(candidate) || candidate.includes(target)) {
-        return normalizeId(id);
+      const shorter = Math.min(candidate.length, target.length);
+      if (shorter < MIN_PARTIAL_MATCH_LENGTH) continue;
+      if (target.includes(candidate) || candidate.includes(target)) {
+        partialIds.add(normalizeId(row.id));
       }
     }
 
-    return null;
+    return partialIds.size === 1 ? [...partialIds][0] : null;
   }
 
   function extractInquiryContentFromRow(root) {
@@ -542,38 +586,39 @@
   }
 
   function setTextareaValue(el, value) {
+    const view = el.ownerDocument?.defaultView || window;
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
       const proto =
         el.tagName === 'TEXTAREA'
-          ? window.HTMLTextAreaElement.prototype
-          : window.HTMLInputElement.prototype;
+          ? view.HTMLTextAreaElement.prototype
+          : view.HTMLInputElement.prototype;
       const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
       if (setter) setter.call(el, value);
       else el.value = value;
       el.focus();
       el.select?.();
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      el.dispatchEvent(new Event('blur', { bubbles: true }));
+      el.dispatchEvent(new view.Event('input', { bubbles: true }));
+      el.dispatchEvent(new view.Event('change', { bubbles: true }));
+      el.dispatchEvent(new view.Event('blur', { bubbles: true }));
       return;
     }
 
     if (el.isContentEditable) {
       el.focus();
       el.textContent = value;
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
+      el.dispatchEvent(new view.InputEvent('input', { bubbles: true, data: value }));
     }
   }
 
   function readOpenInquiryId() {
     return new Promise((resolve) => {
       const handler = (event) => {
-        if (event.source !== window || event.data?.type !== 'SS_INQUIRY_OPEN_ID') return;
+        if (!isOwnPageMessage(event) || event.data?.type !== 'SS_INQUIRY_OPEN_ID') return;
         window.removeEventListener('message', handler);
         resolve(event.data.id ? normalizeId(event.data.id) : null);
       };
       window.addEventListener('message', handler);
-      window.postMessage({ type: 'SS_INQUIRY_GET_OPEN_ID' }, '*');
+      window.postMessage({ type: 'SS_INQUIRY_GET_OPEN_ID' }, location.origin);
       setTimeout(() => {
         window.removeEventListener('message', handler);
         resolve(null);
@@ -593,7 +638,7 @@
 
   function isVisible(el) {
     if (!el || !el.getBoundingClientRect) return false;
-    const style = window.getComputedStyle(el);
+    const style = (el.ownerDocument?.defaultView || window).getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
