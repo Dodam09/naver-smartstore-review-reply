@@ -3,15 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI 자동답글 · 문의 지식 관리</title>
+  <title>AI 자동답글 · 상품·정책 정보</title>
   <style>
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body {
-      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 15px;
-      color: #1c1917;
-      background: #f3f1ee;
+      font-size: 14px;
+      color: #0f172a;
+      background: #f5f7fa;
     }
     .top {
       position: sticky;
@@ -21,281 +20,406 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 16px 24px;
+      padding: 14px 24px;
       background: #fff;
-      border-bottom: 1px solid #e7e5e4;
+      border-bottom: 1px solid #e2e8f0;
     }
-    .top h1 { margin: 0; font-size: 18px; font-weight: 700; }
-    .top p { margin: 4px 0 0; color: #78716c; font-size: 13px; }
+    .top h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .top p { margin: 3px 0 0; color: #64748b; font-size: 13px; }
     .top-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .page-status {
       position: sticky;
-      top: 72px;
+      top: 67px;
       z-index: 19;
       margin: 0;
       padding: 10px 24px;
-      background: #ecfdf5;
-      border-bottom: 1px solid #a7f3d0;
-      color: #065f46;
+      background: #f0fdf4;
+      border-bottom: 1px solid #bbf7d0;
+      color: #166534;
       font-size: 13px;
+      font-weight: 600;
       white-space: pre-wrap;
       display: none;
     }
     .page-status.show { display: block; }
-    .page-status.error {
-      background: #fef2f2;
-      border-color: #fecaca;
-      color: #991b1b;
-    }
+    .page-status.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
     .auth-banner {
       display: none;
-      margin: 12px 24px 0;
+      max-width: 1120px;
+      margin: 14px auto 0;
       padding: 12px 14px;
-      border-radius: 12px;
-      background: #fff7ed;
-      border: 1px solid #fdba74;
-      color: #9a3412;
+      border-radius: 10px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-weight: 600;
     }
     .auth-banner.show { display: block; }
-    button, .btn {
-      border: 1px solid #d6d3d1;
+
+    button {
+      border: 1px solid #cbd5e1;
       background: #fff;
-      color: #1c1917;
+      color: #334155;
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 9px 14px;
       font: inherit;
+      font-weight: 700;
       cursor: pointer;
     }
+    button:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
     button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
+    button.ghost { border-color: transparent; background: transparent; color: #64748b; }
+    button.ghost:hover:not(:disabled) { background: #f1f5f9; border-color: transparent; color: #334155; }
+    button.danger-link {
+      border: 0; background: none; padding: 9px 4px; color: #b91c1c; font-weight: 600;
+    }
+    button.danger-link:hover:not(:disabled) { background: none; text-decoration: underline; }
+    button.link {
+      border: 0; background: none; padding: 0; color: #2563eb; font-size: 12px; font-weight: 700;
+    }
+    button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .wrap {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 16px 24px 40px;
+
+    .intro {
+      max-width: 1120px;
+      margin: 16px auto 0;
+      padding: 0 24px;
+    }
+    .intro-box {
       display: grid;
-      grid-template-columns: 0.9fr 1.1fr;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .intro-item {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #475569;
+    }
+    .intro-item strong { display: block; color: #0f172a; font-size: 14px; margin-bottom: 2px; }
+    .intro-item q { color: #1d4ed8; quotes: "「" "」"; }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 24px 48px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
       gap: 16px;
       align-items: start;
     }
-    @media (max-width: 960px) {
+    .col { display: grid; gap: 16px; min-width: 0; }
+    @media (max-width: 900px) {
       .wrap { grid-template-columns: 1fr; }
+      .intro-box { grid-template-columns: 1fr; }
     }
     .card {
       background: #fff;
-      border: 1px solid #e7e5e4;
-      border-radius: 16px;
-      padding: 16px;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
-    .card h2 { margin: 0 0 4px; font-size: 16px; }
-    .card .desc { margin: 0 0 12px; color: #78716c; font-size: 13px; line-height: 1.45; }
-    label { display: block; margin: 8px 0 4px; font-size: 13px; color: #44403c; }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card h2 { margin: 0; font-size: 16px; font-weight: 800; }
+    .card .desc { margin: 3px 0 0; color: #64748b; font-size: 12px; line-height: 1.45; }
+
+    .field { margin-top: 14px; }
+    .field:first-child { margin-top: 0; }
+    .field-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .field-label small { font-weight: 500; color: #94a3b8; font-size: 12px; }
     input, textarea, select {
       width: 100%;
-      border: 1px solid #d6d3d1;
+      border: 1px solid #cbd5e1;
       border-radius: 10px;
       padding: 10px 12px;
       font: inherit;
+      color: #0f172a;
       background: #fff;
     }
-    textarea { resize: vertical; min-height: 64px; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .row > * { flex: 1 1 120px; }
-    .hint { margin-top: 8px; color: #78716c; font-size: 12px; line-height: 1.4; white-space: pre-wrap; }
-    .summary {
-      margin: 0 0 10px;
-      padding: 10px 12px;
-      background: #fafaf9;
-      border-radius: 10px;
-      font-size: 13px;
-      color: #57534e;
+    input::placeholder, textarea::placeholder { color: #a3aec0; }
+    textarea { resize: vertical; min-height: 64px; line-height: 1.55; field-sizing: content; max-height: 360px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .grid-2 .field:nth-child(2) { margin-top: 0; }
+    @media (max-width: 700px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .grid-2 .field:nth-child(2) { margin-top: 14px; }
     }
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    .toolbar input[type="search"] { flex: 1 1 180px; }
-    .knowledge-list { margin-top: 4px; max-height: min(62vh, 640px); overflow: auto; }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .actions .spacer { flex: 1; }
+    .hint { color: #64748b; font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+
+    .summary { margin: 0 0 10px; font-size: 12px; color: #64748b; }
+    .search-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .search-row input { flex: 1; }
+    .search-row button { flex-shrink: 0; }
+    .knowledge-list { max-height: min(56vh, 560px); overflow: auto; margin: 0 -4px; padding: 0 4px; }
+    .knowledge-list .hint { padding: 20px 8px; text-align: center; }
     .kb-product-card {
       display: block;
       width: 100%;
       text-align: left;
-      border: 1px solid #e7e5e4;
+      border: 1px solid #e2e8f0;
       background: #fff;
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 8px;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 6px;
       cursor: pointer;
       font: inherit;
+      font-weight: 400;
+      color: inherit;
     }
-    .kb-product-card:hover { border-color: #a8a29e; }
+    .kb-product-card:hover { border-color: #94a3b8; background: #fff; }
     .kb-product-card.active {
       border-color: #2563eb;
       background: #eff6ff;
-      box-shadow: 0 0 0 2px rgba(15,118,110,.12);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
-    .kb-product-name {
-      font-weight: 700;
-      line-height: 1.35;
-      white-space: normal;
-      word-break: break-word;
-      overflow-wrap: anywhere;
-    }
-    .kb-product-meta {
-      margin-top: 4px;
-      color: #78716c;
-      font-size: 12px;
-      line-height: 1.4;
-      white-space: normal;
-      word-break: break-word;
-    }
-    #productKnowledgeCard input,
-    #productKnowledgeCard textarea {
-      white-space: pre-wrap;
-      word-break: break-word;
-      overflow-wrap: anywhere;
-    }
-    #kbProductName {
-      min-height: 64px;
-      line-height: 1.4;
-    }
+    .kb-product-name { font-weight: 700; line-height: 1.35; word-break: break-word; overflow-wrap: anywhere; }
+    .kb-product-meta { margin-top: 3px; color: #64748b; font-size: 12px; line-height: 1.4; word-break: break-word; }
+
+    details.more { margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px; }
+    details.more summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #64748b; }
+    details.more .grid-2 { margin-top: 8px; gap: 8px; }
+    details.more input, details.more select { padding: 8px 10px; font-size: 13px; }
+
     #knowledgeDetailCard {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid #e7e5e4;
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
     }
-    details { margin-top: 10px; }
-    summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+    #knowledgeDetailCard .actions { margin-top: 12px; padding-top: 0; border-top: 0; flex-wrap: wrap; }
+    .pager { display: none; }
   </style>
   <link rel="stylesheet" href="lib/theme.css" />
 </head>
 <body>
   <div class="top">
     <div>
-      <h1>문의용 상품·정책 지식 (선택)</h1>
-      <p>같은 상품은 하나로 묶여 보입니다. 저장 결과는 이 아래 바로 표시됩니다.</p>
+      <h1>상품·정책 정보</h1>
+      <p>AI가 상품문의 답변을 쓸 때 참고하는 우리 스토어 정보예요. 꼭 채우지 않아도 됩니다.</p>
     </div>
     <div class="top-actions">
-      <button type="button" id="pageRefreshBtn">새로고침</button>
-      <button type="button" class="primary" id="pageCloseBtn">닫기</button>
+      <button type="button" class="ghost" id="pageRefreshBtn">새로고침</button>
+      <button type="button" id="pageCloseBtn">닫기</button>
     </div>
   </div>
 
   <div class="page-status" id="pageStatus" role="status"></div>
-  <div class="auth-banner" id="authBanner">로그인이 필요합니다. 확장 사이드패널에서 로그인한 뒤 이 창을 새로고침하세요.</div>
+  <div class="auth-banner" id="authBanner">로그인이 필요해요. 확장 사이드 패널의 [계정] 탭에서 로그인한 뒤 이 창을 새로고침하세요.</div>
+
+  <div class="intro">
+    <div class="intro-box">
+      <div class="intro-item">
+        <strong>왜 적나요?</strong>
+        <q>배송 며칠 걸려요?</q> 같은 질문에 적어 둔 내용대로 정확히 답해요.
+      </div>
+      <div class="intro-item">
+        <strong>비워 두면?</strong>
+        AI가 지어내지 않고 “확인 후 안내드리겠습니다”처럼 조심스럽게 답해요.
+      </div>
+      <div class="intro-item">
+        <strong>무엇부터?</strong>
+        오른쪽 아래 <b>배송·교환·환불 정책</b>부터 적어 두면 가장 많이 도움이 돼요.
+      </div>
+    </div>
+  </div>
 
   <div class="wrap">
     <section class="card">
-      <h2>저장된 상품</h2>
-      <p class="desc">상품만 목록으로 둡니다. 누르면 오른쪽에서 필드별로 수정합니다.</p>
-      <div class="summary" id="knowledgeSummary">로그인 후 새로고침하세요.</div>
-      <div class="toolbar">
-        <input id="knowledgeSearchQ" type="search" placeholder="상품명·내용 검색" />
-        <button type="button" class="primary" id="knowledgeRefreshBtn">검색</button>
+      <div class="card-head">
+        <div>
+          <h2>내 상품</h2>
+          <p class="desc">누르면 오른쪽에서 고칠 수 있어요.</p>
+        </div>
+        <button type="button" class="primary" id="kbNewBtn">+ 새 상품</button>
       </div>
-      <details>
-        <summary>필터 (선택)</summary>
-        <div class="row">
-          <input id="knowledgeFilterProductNo" type="text" placeholder="상품번호" />
-          <select id="knowledgeFilterType">
-            <option value="">전체 유형</option>
-            <option value="product">상품 정보</option>
-            <option value="policy">스토어 정책</option>
-            <option value="faq">승인 FAQ</option>
-            <option value="pending">확인 필요</option>
-          </select>
-        </div>
-        <div class="row">
-          <select id="knowledgeFilterTrust">
-            <option value="">승인 상태</option>
-            <option value="approved">approved</option>
-            <option value="unverified">unverified</option>
-            <option value="conflict">conflict</option>
-            <option value="dismissed">dismissed</option>
-          </select>
-          <select id="knowledgeFilterEffective">
-            <option value="">유효기간</option>
-            <option value="indefinite">무기한</option>
-            <option value="active">유효</option>
-            <option value="expired">만료</option>
-            <option value="not_yet">시작 전</option>
-          </select>
-        </div>
-      </details>
-      <input id="knowledgeStoreId" type="text" placeholder="스토어 ID (선택)" autocomplete="off" style="margin-top:8px;" />
+      <div class="summary" id="knowledgeSummary">로그인하면 저장된 정보가 보여요.</div>
+      <div class="search-row">
+        <input id="knowledgeSearchQ" type="search" placeholder="상품명·내용으로 찾기" />
+        <button type="button" id="knowledgeRefreshBtn">찾기</button>
+      </div>
       <div class="knowledge-list" id="knowledgeEntryList"></div>
-      <div class="row">
+      <div class="pager">
         <button type="button" id="knowledgePrevBtn">이전</button>
-        <span class="hint" id="knowledgePageInfo" style="text-align:center;"></span>
+        <span class="hint" id="knowledgePageInfo"></span>
         <button type="button" id="knowledgeNextBtn">다음</button>
       </div>
+
       <div id="knowledgeDetailCard" hidden>
-        <div class="card-title" id="knowledgeDetailTitle" style="font-weight:700;margin-bottom:4px;">필드 상세</div>
+        <div id="knowledgeDetailTitle" style="font-weight:800;margin-bottom:2px;">선택한 항목</div>
         <div class="hint" id="knowledgeDetailMeta"></div>
-        <label for="knowledgeDetailContent">내용</label>
-        <textarea id="knowledgeDetailContent" rows="5"></textarea>
-        <div class="row">
-          <div>
-            <label for="knowledgeDetailValidFrom">유효 시작</label>
+        <div class="field" style="margin-top:10px;">
+          <label class="field-label" for="knowledgeDetailContent">내용</label>
+          <textarea id="knowledgeDetailContent" rows="4"></textarea>
+        </div>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="field">
+            <label class="field-label" for="knowledgeDetailValidFrom">언제부터 <small>선택</small></label>
             <input id="knowledgeDetailValidFrom" type="date" />
           </div>
-          <div>
-            <label for="knowledgeDetailValidTo">유효 종료</label>
+          <div class="field">
+            <label class="field-label" for="knowledgeDetailValidTo">언제까지 <small>선택</small></label>
             <input id="knowledgeDetailValidTo" type="date" />
           </div>
         </div>
-        <div class="row">
-          <button type="button" class="primary" id="knowledgeSaveBtn">필드 저장</button>
-          <button type="button" id="knowledgeDeleteBtn">삭제</button>
-          <button type="button" id="knowledgeApproveBtn" hidden>사실 승인</button>
+        <div class="actions">
+          <button type="button" class="primary" id="knowledgeSaveBtn">저장</button>
+          <button type="button" class="primary" id="knowledgeApproveBtn" hidden>맞아요, 답변에 사용</button>
           <button type="button" id="knowledgeDismissBtn" hidden>무시</button>
+          <span class="spacer"></span>
+          <button type="button" class="danger-link" id="knowledgeDeleteBtn">삭제</button>
         </div>
         <div class="hint" id="knowledgeDetailStatus"></div>
       </div>
+
+      <details class="more">
+        <summary>자세히 찾기</summary>
+        <div class="grid-2">
+          <input id="knowledgeFilterProductNo" type="text" placeholder="상품번호" />
+          <select id="knowledgeFilterType">
+            <option value="">모든 종류</option>
+            <option value="product">상품 정보</option>
+            <option value="policy">스토어 정책</option>
+            <option value="faq">자주 묻는 답변</option>
+            <option value="pending">확인이 필요한 질문</option>
+          </select>
+          <select id="knowledgeFilterTrust">
+            <option value="">모든 상태</option>
+            <option value="approved">승인됨</option>
+            <option value="unverified">확인 전</option>
+            <option value="conflict">정보가 서로 다름</option>
+            <option value="dismissed">무시함</option>
+          </select>
+          <select id="knowledgeFilterEffective">
+            <option value="">모든 기간</option>
+            <option value="indefinite">기간 제한 없음</option>
+            <option value="active">지금 사용 중</option>
+            <option value="expired">기간 끝남</option>
+            <option value="not_yet">아직 시작 전</option>
+          </select>
+        </div>
+        <input id="knowledgeStoreId" type="text" placeholder="스토어 ID (스토어가 여러 개일 때만)" autocomplete="off" style="margin-top:8px;" />
+      </details>
     </section>
 
-    <section class="card">
-      <h2>등록·수정</h2>
-      <p class="desc">왼쪽에서 상품을 고르거나, 여기서 새로 저장합니다.</p>
-      <div id="productKnowledgeCard">
-        <div class="row" hidden>
+    <div class="col">
+      <section class="card" id="productKnowledgeCard">
+        <div class="card-head">
+          <div>
+            <h2 id="kbFormTitle">새 상품 정보</h2>
+            <p class="desc">아는 것만 적으세요. 빈 칸은 답변에 쓰지 않아요.</p>
+          </div>
+        </div>
+        <div hidden>
           <button type="button" id="kbSeedAmilyBtn" hidden aria-hidden="true">아밀리 예시 채우기</button>
         </div>
-        <label for="kbProductNo">상품번호</label>
-        <input id="kbProductNo" type="text" placeholder="스마트스토어 상품번호" />
-        <label for="kbProductName">상품명</label>
-        <textarea id="kbProductName" rows="2" placeholder="상품명 전체"></textarea>
-        <label for="kbDetail">상세 설명</label>
-        <textarea id="kbDetail" rows="4"></textarea>
-        <label for="kbSpecs">주요 성분·사양</label>
-        <textarea id="kbSpecs" rows="3"></textarea>
-        <label for="kbUsage">사용 방법</label>
-        <textarea id="kbUsage" rows="3"></textarea>
-        <label for="kbOptions">옵션</label>
-        <textarea id="kbOptions" rows="3"></textarea>
-        <label for="kbCautions">주의사항</label>
-        <textarea id="kbCautions" rows="3"></textarea>
-        <label for="kbExtra">기타</label>
-        <textarea id="kbExtra" rows="3"></textarea>
-        <div class="row">
-          <button type="button" class="primary" id="kbSaveBtn">상품정보 저장</button>
-          <button type="button" id="kbLoadBtn">불러오기</button>
-          <button type="button" id="kbDeleteBtn">삭제</button>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="kbProductNo">상품번호 <button type="button" class="link" id="kbLoadBtn">번호로 불러오기</button></label>
+            <input id="kbProductNo" type="text" inputmode="numeric" placeholder="예: 9373097375" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="kbProductName">상품명</label>
+            <textarea id="kbProductName" rows="1" placeholder="예: 무선 미니 가습기 300ml"></textarea>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="kbDetail">상품 소개 <small>어떤 상품인지 짧게</small></label>
+          <textarea id="kbDetail" rows="3" placeholder="예: 책상용 소형 가습기. USB 충전식이라 선 없이 6시간 사용 가능."></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="kbSpecs">크기·용량·성분 <small>사양</small></label>
+            <textarea id="kbSpecs" rows="3" placeholder="예: 물통 300ml, 높이 15cm, 무게 280g"></textarea>
+          </div>
+          <div class="field">
+            <label class="field-label" for="kbUsage">사용 방법</label>
+            <textarea id="kbUsage" rows="3" placeholder="예: 정수된 물만 사용, 하루 1번 물 교체"></textarea>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="kbOptions">옵션 <small>색상·사이즈·구성</small></label>
+            <textarea id="kbOptions" rows="3" placeholder="예: 화이트 / 핑크, 필터 2개 포함"></textarea>
+          </div>
+          <div class="field">
+            <label class="field-label" for="kbCautions">주의사항</label>
+            <textarea id="kbCautions" rows="3" placeholder="예: 아로마 오일 사용 불가"></textarea>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="kbExtra">그 밖에 자주 묻는 것</label>
+          <textarea id="kbExtra" rows="2" placeholder="예: 필터는 스토어에서 따로 판매해요"></textarea>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="kbSaveBtn">상품 정보 저장</button>
+          <span class="spacer"></span>
+          <button type="button" class="danger-link" id="kbDeleteBtn">이 상품 정보 삭제</button>
         </div>
         <div class="hint" id="kbStatus" hidden></div>
+      </section>
 
-        <details>
-          <summary>스토어 공통 정책</summary>
-          <label for="policyShipping">배송</label>
-          <textarea id="policyShipping" rows="2"></textarea>
-          <label for="policyExchange">교환·반품</label>
-          <textarea id="policyExchange" rows="2"></textarea>
-          <label for="policyRefund">환불</label>
-          <textarea id="policyRefund" rows="2"></textarea>
-          <label for="policyCs">고객센터</label>
-          <textarea id="policyCs" rows="2"></textarea>
-          <div class="row">
-            <button type="button" id="policySaveBtn">정책 저장</button>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>배송·교환·환불 정책</h2>
+            <p class="desc">모든 상품에 똑같이 적용돼요. 문의에서 가장 많이 쓰이는 정보예요.</p>
           </div>
-        </details>
-      </div>
-    </section>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="policyShipping">배송</label>
+            <textarea id="policyShipping" rows="3" placeholder="예: 오후 2시 전 주문 시 당일 출고, 기본 배송비 3,000원 (5만원 이상 무료)"></textarea>
+          </div>
+          <div class="field">
+            <label class="field-label" for="policyExchange">교환·반품</label>
+            <textarea id="policyExchange" rows="3" placeholder="예: 받은 날부터 7일 이내, 사용하지 않은 상품만 가능"></textarea>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+          <div class="field">
+            <label class="field-label" for="policyRefund">환불</label>
+            <textarea id="policyRefund" rows="3" placeholder="예: 반품 상품 확인 후 2~3일 안에 환불"></textarea>
+          </div>
+          <div class="field">
+            <label class="field-label" for="policyCs">고객센터</label>
+            <textarea id="policyCs" rows="3" placeholder="예: 평일 10시~17시, 점심 12시~13시"></textarea>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="policySaveBtn">정책 저장</button>
+        </div>
+      </section>
+    </div>
   </div>
 
   <script src="config.js"></script>

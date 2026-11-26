@@ -99,6 +99,11 @@ try {
   await page.screenshot({ path: path.join(OUT, `ui-${label}-howto.png`) });
   await page.evaluate(() => window.ssHideFillHowto?.());
 
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto(`chrome-extension://${extId}/knowledge-manage.html`);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(OUT, `ui-${label}-knowledge.png`), fullPage: true });
+
   await page.setViewportSize({ width: 420, height: 860 });
   await page.goto(`chrome-extension://${extId}/popup.html`);
   await page.waitForTimeout(1500);

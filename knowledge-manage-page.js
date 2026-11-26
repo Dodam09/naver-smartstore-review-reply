@@ -63,6 +63,40 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  const PRODUCT_FIELD_IDS = ['kbProductName', 'kbDetail', 'kbSpecs', 'kbUsage', 'kbOptions', 'kbCautions', 'kbExtra'];
+
+  function setFormTitle(name) {
+    const el = $('kbFormTitle');
+    if (el) el.textContent = name ? `상품 정보 고치기 · ${name}` : '새 상품 정보';
+  }
+
+  function startNewProduct() {
+    ['kbProductNo', ...PRODUCT_FIELD_IDS].forEach((id) => {
+      const el = $(id);
+      if (el) el.value = '';
+    });
+    document.querySelectorAll('.kb-product-card.active').forEach((el) => el.classList.remove('active'));
+    setFormTitle('');
+    setPageStatus('');
+    $('kbProductNo')?.focus();
+  }
+
+  async function loadStorePoliciesToForm() {
+    if (typeof fetchAuthApi !== 'function') return;
+    try {
+      const data = await fetchAuthApi(`/api/store-policies${knowledgeUiStoreQuery()}`);
+      const p = data?.policies || {};
+      const set = (id, value) => {
+        const el = $(id);
+        if (el && !el.value) el.value = value || '';
+      };
+      set('policyShipping', p.shipping);
+      set('policyExchange', p.exchangeReturn);
+      set('policyRefund', p.refund);
+      set('policyCs', p.customerService);
+    } catch (_) {}
+  }
+
   async function fillProductKnowledgeForm(productNo) {
     const no = String(productNo || '').trim();
     if (!no) return;
@@ -97,9 +131,11 @@
           trustStatus: 'approved',
         },
       });
-      const okMsg = `저장됨 · 상품 #${data.item?.productNo || productNo}`;
+      const savedName = data.item?.productName || $('kbProductName')?.value || '';
+      const okMsg = `저장했어요 · ${savedName || `상품 #${data.item?.productNo || productNo}`}`;
       if (status) status.textContent = okMsg;
       setPageStatus(okMsg);
+      setFormTitle(savedName || productNo);
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
       const msg = String(err?.message || err).slice(0, 240);
@@ -127,8 +163,9 @@
       if ($('kbOptions')) $('kbOptions').value = item.optionsCompat || '';
       if ($('kbCautions')) $('kbCautions').value = item.cautions || '';
       if ($('kbExtra')) $('kbExtra').value = item.extra || '';
-      if (status) status.textContent = `불러옴 · ${item.trustStatus || '-'}`;
-      setPageStatus(`불러옴 · ${item.productName || productNo}`);
+      if (status) status.textContent = '불러왔어요';
+      setFormTitle(item.productName || productNo);
+      setPageStatus(`불러왔어요 · ${item.productName || `상품 #${productNo}`} · 고친 뒤 [상품 정보 저장]을 누르세요.`);
     } catch (err) {
       if (status) status.textContent = err.message || String(err);
       setPageStatus(err.message || String(err), true);
@@ -140,20 +177,19 @@
     try {
       const productNo = String($('kbProductNo')?.value || '').trim();
       if (!productNo) throw new Error('상품번호를 입력하세요.');
-      if (!window.confirm(`상품 #${productNo} 지식을 삭제할까요?`)) return;
+      if (!window.confirm(`상품 #${productNo}에 적어 둔 정보를 삭제할까요?`)) return;
       const data = await fetchAuthApi(
         `/api/product-knowledge/${encodeURIComponent(productNo)}${knowledgeUiStoreQuery()}`,
         { method: 'DELETE', body: knowledgeUiStoreScope() }
       );
-      if (!data?.deleted) throw new Error('삭제할 상품정보가 없습니다.');
-      ['kbProductName', 'kbDetail', 'kbSpecs', 'kbUsage', 'kbOptions', 'kbCautions', 'kbExtra'].forEach((id) => {
-        const el = $(id);
-        if (el) el.value = '';
-      });
-      if (status) status.textContent = `삭제됨 · ${productNo}`;
+      if (!data?.deleted) throw new Error('삭제할 상품 정보가 없어요.');
+      startNewProduct();
+      if (status) status.textContent = `삭제했어요 · ${productNo}`;
+      setPageStatus(`삭제했어요 · 상품 #${productNo}`);
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
       if (status) status.textContent = err.message || String(err);
+      setPageStatus(err.message || String(err), true);
     }
   }
 
@@ -176,8 +212,8 @@
           trustStatus: 'approved',
         },
       });
-      if (status) status.textContent = '스토어 정책을 저장했습니다.';
-      setPageStatus('스토어 정책을 저장했습니다.');
+      if (status) status.textContent = '배송·교환·환불 정책을 저장했어요.';
+      setPageStatus('배송·교환·환불 정책을 저장했어요.');
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
       if (status) status.textContent = err.message || String(err);
@@ -232,12 +268,15 @@
     if (seedBtn && !seedBtn.hidden && seedBtn.getAttribute('aria-hidden') !== 'true') {
       seedBtn.addEventListener('click', () => void seedAmilyExampleKnowledge());
     }
+    $('kbNewBtn')?.addEventListener('click', startNewProduct);
     $('pageRefreshBtn')?.addEventListener('click', () => {
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
+      void loadStorePoliciesToForm();
     });
     $('pageCloseBtn')?.addEventListener('click', () => window.close());
     void refreshAuthBanner();
     if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
+    void loadStorePoliciesToForm();
   }
 
   if (document.readyState === 'loading') {
