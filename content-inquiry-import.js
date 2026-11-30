@@ -161,14 +161,23 @@
   }
 
   async function fetchAnsweredInquiryCatalog(options) {
-    const maxDays = clampLookupDays(options.days, { min: 0, max: 365, fallback: 7 });
+    // 최대 2년. 1년씩 나눠 최근부터 거슬러 올라가고, 충분히 모이면 멈춘다
+    const maxDays = clampLookupDays(options.days, { min: 0, max: 730, fallback: 7 });
     const maxItems = Math.max(10, Math.min(120, Number(options.maxItems) || 60));
+    const enoughAnswers = Math.max(0, Number(options.enoughAnswers) || 0);
+    const target = enoughAnswers > 0 ? Math.min(maxItems, enoughAnswers * 2) : maxItems;
     const listBaseUrl = await resolveInquiryListUrl();
     const catalog = [];
     const seenIds = new Set();
     let totalScanned = 0;
     let page = 0;
     let hasMore = true;
+    const windows = [];
+    for (let end = 0; end < Math.max(maxDays, 1); end += 365) {
+      windows.push({ endDaysAgo: end, startDaysAgo: Math.min(end + 365, Math.max(maxDays, end + 1)) });
+    }
+    if (maxDays === 0) windows.splice(0, windows.length, { endDaysAgo: 0, startDaysAgo: 0 });
+    let searchedDays = 0;
 
     const reportProgress = (stage, current, total, label) => {
       try {
@@ -181,8 +190,13 @@
 
     reportProgress('list', 0, 20, '문의 목록 검색 중...');
 
-    while (hasMore && catalog.length < maxItems && page < 20) {
-      const { startDate, endDate } = buildDateRange(maxDays);
+    for (const win of windows) {
+    if (catalog.length >= target) break;
+    page = 0;
+    hasMore = true;
+    searchedDays = win.startDaysAgo;
+    while (hasMore && catalog.length < target && page < 20) {
+      const { startDate, endDate } = buildWindowRange(win);
       const url = buildListUrl(listBaseUrl, {
         page,
         startDate,
@@ -224,10 +238,10 @@
           regDate: item.regDate || '',
         });
 
-        if (catalog.length >= maxItems) break;
+        if (catalog.length >= target) break;
       }
 
-      hasMore = contents.length >= getPageSize(url) && catalog.length < maxItems;
+      hasMore = contents.length >= getPageSize(url) && catalog.length < target;
       page += 1;
       reportProgress(
         'list',
@@ -237,14 +251,16 @@
       );
       if (page === 1 && !contents.length) break;
     }
+    }
 
     await enrichCatalogAnswers(catalog, listBaseUrl, reportProgress);
 
     const withAnswer = catalog.filter((item) => item.hasAnswer);
     if (!withAnswer.length) {
       throw new Error(
-        `${formatLookupDaysLabel(maxDays)} 내 답변 완료 상품문의를 찾지 못했습니다.\n` +
-          '판매자센터 상품문의 페이지에서 답변 완료 목록을 연 뒤 다시 시도하세요.'
+        // '말투에 쓸 예전 답변' 문구는 사이드 패널이 "답변이 부족함"으로 알아보는 표시이니 바꾸지 말 것
+        `${rangeLabel(searchedDays || maxDays)} 동안 말투에 쓸 예전 답변을 찾지 못했어요(문의 ${totalScanned}건 확인).\n` +
+          '판매자센터 상품문의 페이지가 열려 있는지 확인하거나, 직접 지침을 써서 만들 수 있어요.'
       );
     }
 
@@ -253,6 +269,7 @@
       totalScanned,
       withAnswerCount: withAnswer.length,
       days: maxDays,
+      searchedDays: searchedDays || maxDays,
     };
   }
 
@@ -397,6 +414,27 @@
 
   function buildDateRange(days) {
     return buildInquiryLookupDateRange(days);
+  }
+
+  /** "최근 2년", "최근 3개월" 처럼 안내 문구용 기간 이름 */
+  function rangeLabel(days) {
+    const d = Number(days) || 0;
+    if (d >= 365) return `최근 ${Math.round((d / 365) * 10) / 10}년`;
+    const label = formatLookupDaysLabel(d);
+    return /^최근/.test(label) || d === 0 ? label : `최근 ${label}`;
+  }
+
+  /** startDaysAgo ~ endDaysAgo 구간 (KST). 1년 이하 구간만 만든다 */
+  function buildWindowRange(win) {
+    if (!win || (win.startDaysAgo <= 365 && win.endDaysAgo === 0)) {
+      return buildDateRange(win ? win.startDaysAgo : 7);
+    }
+    const now = new Date();
+    const from = new Date(now);
+    from.setDate(from.getDate() - win.startDaysAgo);
+    const to = new Date(now);
+    to.setDate(to.getDate() - win.endDaysAgo);
+    return { startDate: formatKstIsoDate(from, false), endDate: formatKstIsoDate(to, true) };
   }
 
   async function resolveInquiryListUrl() {

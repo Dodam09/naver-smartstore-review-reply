@@ -378,6 +378,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'AUTO_INQUIRY_TONE_FROM_SELLER_JOB') {
+    runAutoInquiryToneFromSellerJob(message.payload || {})
+      .then((result) => sendResponse({ ok: true, ...result }))
+      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
+    return true;
+  }
+
   if (message.type === 'AUTO_TONE_FROM_SELLER_JOB') {
     runAutoToneFromSellerJob(message.payload || {})
       .then((result) => sendResponse({ ok: true, ...result }))
@@ -411,8 +418,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'RELAY_SELLER_TAB') {
-    const { messageType, payload } = message.payload || {};
-    relaySellerTabMessage(messageType, payload || {})
+    const { messageType, payload, timeoutMs } = message.payload || {};
+    relaySellerTabMessage(messageType, payload || {}, Number(timeoutMs) > 0 ? Number(timeoutMs) : undefined)
       .then((result) => sendResponse({ ok: true, ...result }))
       .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
     return true;
@@ -1953,6 +1960,102 @@ async function runAutoToneFromSellerJob(payload) {
     source: 'seller-auto',
     sourceLabel: `최근 답글 자동 (${sampleCount}개)`,
     loadedCount: samples.length,
+  });
+  return { sampleCount, autoFree: !!result.autoFree };
+}
+
+/** "1년", "1.5년", "6개월" 처럼 짧은 기간 이름 (앞의 "최근"은 붙이지 않음) */
+function shortRangeLabel(days) {
+  const d = Number(days) || 0;
+  if (d >= 365) {
+    const years = Math.round((d / 365) * 10) / 10;
+    return `${years}년`;
+  }
+  if (d >= 30) return `${Math.round(d / 30)}개월`;
+  return `${d}일`;
+}
+
+/**
+ * 첫 상품문의 가져오기 때: 판매자센터의 예전 "문의 + 답변"을 모아 응대 지침서를 자동으로 만든다.
+ * 최근부터 거슬러 올라가며(최대 2년) 답변 15개가 모이면 멈춘다. 서버는 auto 분석을 횟수에서 빼 준다.
+ * 상품·정책 같은 사실 정보는 자동으로 저장하지 않는다(판매자 확인이 필요).
+ */
+async function runAutoInquiryToneFromSellerJob(payload) {
+  const days = clampLookupDays(payload.days, { min: 0, max: 730, fallback: 730 });
+  await patchSampleFlowByContext('inquiry', {
+    fetching: true,
+    fetchStartedAt: Date.now(),
+    analyzing: false,
+    lastError: '',
+    lastErrorAt: null,
+  });
+
+  let fetched;
+  try {
+    fetched = await relayInquiryTabMessage(
+      'FETCH_INQUIRY_REPLY_CATALOG',
+      { days, maxItems: 60, enoughAnswers: 15 },
+      resolveCatalogTimeoutMs(days)
+    );
+  } catch (err) {
+    await patchSampleFlowByContext('inquiry', {
+      fetching: false,
+      fetchStartedAt: null,
+      lastError: err.message || String(err),
+      lastErrorAt: Date.now(),
+    });
+    throw err;
+  }
+
+  const seen = new Set();
+  const pairs = [];
+  for (const item of fetched?.catalog || []) {
+    const question = String(item.question || item.content || '').trim();
+    const answer = String(item.answer || item.reply || '').trim();
+    if (!question || answer.length < 8) continue;
+    const key = answer.slice(0, 80);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pairs.push({
+      question,
+      answer,
+      productNo: item.productNo || '',
+      productName: item.product || item.productName || '',
+    });
+    if (pairs.length >= 15) break;
+  }
+
+  await patchSampleFlowByContext(
+    'inquiry',
+    { fetching: false, fetchStartedAt: null, loadedAt: Date.now(), loadedCount: pairs.length },
+    pairs.map((p) => p.answer).join('\n\n---\n\n')
+  );
+
+  if (pairs.length < 2) {
+    const range = shortRangeLabel(fetched?.searchedDays || days);
+    // '말투에 쓸 예전 답변' 문구는 사이드 패널이 "답변이 부족함"으로 알아보는 표시
+    throw new Error(
+      `최근 ${range} 동안 말투에 쓸 예전 답변을 ${pairs.length}개만 찾았어요. 응대 지침서를 만들려면 2개 이상 필요해요.`
+    );
+  }
+
+  const result = await runAnalyzeToneJob({
+    samples: pairs.map((p) => p.answer),
+    pairs,
+    context: 'inquiry',
+    auto: true,
+    // 지침서 화면에서 부를 때는 저장하지 않고 결과만 돌려준다(확인 창에서 저장)
+    skipPersist: payload.skipPersist === true,
+    apiKey: payload.apiKey || '',
+    model: payload.model || CONFIG.GEMINI_MODEL,
+  });
+  const sampleCount = result.sampleCount || pairs.length;
+  if (payload.skipPersist === true) {
+    return { ...result, sampleCount, autoFree: !!result.autoFree, pairs };
+  }
+  await patchSampleFlowByContext('inquiry', {
+    source: 'seller-auto',
+    sourceLabel: `최근 답변 자동 (${sampleCount}개)`,
   });
   return { sampleCount, autoFree: !!result.autoFree };
 }

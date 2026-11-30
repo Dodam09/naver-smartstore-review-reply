@@ -281,19 +281,26 @@ async function init() {
   els.inquiryFetchBtn.addEventListener('click', onFetchInquiries);
   els.openReviewCenterBtn?.addEventListener('click', () => openSellerCenter('review'));
   els.openInquiryCenterBtn?.addEventListener('click', () => openSellerCenter('inquiry'));
-  els.inquirySelectBtn.addEventListener('click', () => {
-    ensureStyleOrFocus('inquiry').then((ok) => {
-      if (ok) openInquiryWorkPage();
-    });
+  els.inquirySelectBtn.addEventListener('click', async () => {
+    // 응대 지침을 자동으로 만드는 중에는 버튼이 막혀 있다
+    if (autoToneRuns.inquiry) return;
+    await maybeAutoTone('inquiry').catch(() => false);
+    const ok = await ensureStyleOrFocus('inquiry');
+    if (ok) openInquiryWorkPage();
   });
   els.selectBtn.addEventListener('click', async () => {
-    // 말투가 아직 없으면 예전 답글로 자동으로 만든 뒤 진행 (이미 만드는 중이면 끝날 때까지 기다림)
-    if (autoToneRunning) setStatus('예전 답글로 내 말투를 만드는 중이에요. 끝나면 바로 열어요…');
+    // 자동 말투를 만드는 중에는 버튼이 막혀 있다(여러 번 눌러 작업 화면이 여러 개 열리지 않게)
+    if (autoToneRuns.review) return;
+    // 말투가 아직 없으면 예전 답글로 자동으로 만든 뒤 진행
     await maybeAutoTone().catch(() => false);
     const ok = await ensureStyleOrFocus('review');
     if (ok) openWorkPage();
   });
   els.clearBtn.addEventListener('click', onClearStorage);
+  document.querySelectorAll('[data-style-reset-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => onResetStyle(btn.dataset.styleResetBtn));
+  });
+  storageGet(CONFIG.SETTINGS_KEY).then((d) => updateStyleResetRows(d[CONFIG.SETTINGS_KEY] || {}));
   els.headerTourBtn?.addEventListener('click', async () => {
     try {
       await startOnboardingTour({ force: true });
@@ -1280,14 +1287,62 @@ function promptMissingStyle(channel) {
   }
 }
 
-/* ---------- 자동 말투: 첫 리뷰 가져오기 때 예전 답글로 리뷰 말투를 만든다 ---------- */
-const AUTO_TONE_STATE_KEY = 'smartstoreAutoToneV1';
+/* ---------- 자동 말투: 첫 가져오기 때 예전 답글(문의는 문의+답변)로 말투·응대 지침을 만든다 ---------- */
+const AUTO_TONE_STATE_KEY = 'smartstoreAutoToneV1'; // 리뷰 (예전 이름 유지)
 const AUTO_TONE_RETRY_MS = 10 * 60 * 1000; // 일시 오류 뒤 다시 시도까지
 const AUTO_TONE_FEW_RETRY_MS = 7 * 24 * 60 * 60 * 1000; // 예전 답글이 부족했을 때
-let autoToneRunning = null;
+const AUTO_TONE_DAYS = 730; // 답글이 드문 스토어도 있어 최대 2년까지 찾는다
+
+/** 채널별 설정: 리뷰는 말투, 상품문의는 응대 지침 */
+const AUTO_TONE_CHANNELS = {
+  review: {
+    stateKey: AUTO_TONE_STATE_KEY,
+    job: 'AUTO_TONE_FROM_SELLER_JOB',
+    flowKey: 'sampleFlow',
+    busyClass: 'auto-tone-busy',
+    progressId: 'autoToneProgress',
+    noun: '말투',
+    nounObj: '말투를',
+    itemNoun: '답글',
+    sourceNoun: '예전에 단 답글',
+    tab: 'work',
+    btn: () => els.selectBtn,
+    banner: () => els.reviewActiveStyleBanner,
+    status: (msg) => setStatus(msg),
+    setMode: (mode) => setReviewPanelMode(mode),
+    hasRows: () => parsedRows.length > 0,
+    draftKey: () => CONFIG.DRAFT_KEY,
+    restoreButton: (draft) => updateWorkButton(draft),
+    style: () => reviewStyle,
+  },
+  inquiry: {
+    stateKey: 'smartstoreAutoInquiryToneV1',
+    job: 'AUTO_INQUIRY_TONE_FROM_SELLER_JOB',
+    flowKey: 'inquirySampleFlow',
+    busyClass: 'auto-tone-busy-inquiry',
+    progressId: 'autoToneProgressInquiry',
+    noun: '응대 지침',
+    nounObj: '응대 지침을',
+    itemNoun: '답변',
+    sourceNoun: '예전 문의 답변',
+    tab: 'inquiry',
+    btn: () => els.inquirySelectBtn,
+    banner: () => els.inquiryActiveStyleBanner,
+    status: (msg) => setInquiryStatus(msg),
+    setMode: (mode) => setInquiryPanelMode(mode),
+    hasRows: () => canEnterInquiryCompose(),
+    draftKey: () => INQUIRY_DRAFT_KEY,
+    restoreButton: (draft) => updateInquiryWorkButton(draft),
+    style: () => inquiryStyle,
+  },
+};
+
+const autoToneRuns = { review: null, inquiry: null };
+const autoToneProgresses = { review: null, inquiry: null };
+const autoToneStartedAt = { review: 0, inquiry: 0 };
 
 function isFewSamplesError(msg) {
-  return /2개 미만|2건 미만|답글 등록 리뷰가 없|본문을 읽지 못/.test(String(msg || ''));
+  return /말투에 쓸 예전 답|2개 미만|2건 미만|답글 등록 리뷰가 없|본문을 읽지 못/.test(String(msg || ''));
 }
 
 function sendRuntimeJob(message) {
@@ -1307,41 +1362,56 @@ function sendRuntimeJob(message) {
 }
 
 /**
- * 리뷰 말투가 없고 로그인돼 있으면 한 번 자동으로 만든다.
+ * 말투(문의는 응대 지침)가 없고 로그인돼 있으면 한 번 자동으로 만든다.
  * 이미 만드는 중이면 그 작업을 돌려주고, 할 필요가 없으면 false.
  */
-async function maybeAutoTone() {
-  if (autoToneRunning) return autoToneRunning;
-  const data = await storageGet([CONFIG.SETTINGS_KEY, AUTO_TONE_STATE_KEY]);
+async function maybeAutoTone(channel = 'review') {
+  const ch = AUTO_TONE_CHANNELS[channel] ? channel : 'review';
+  const cfg = AUTO_TONE_CHANNELS[ch];
+  if (autoToneRuns[ch]) return autoToneRuns[ch];
+  const data = await storageGet([CONFIG.SETTINGS_KEY, cfg.stateKey]);
   const settings = data[CONFIG.SETTINGS_KEY] || {};
-  if (isStyleConfigured(settings, 'review')) return false;
+  if (isStyleConfigured(settings, ch)) return false;
   const session = typeof loadAuthSession === 'function' ? await loadAuthSession().catch(() => null) : null;
   if (!session?.token) return false;
-  const last = data[AUTO_TONE_STATE_KEY] || {};
+  const last = data[cfg.stateKey] || {};
   const waitMs = last.reason === 'few' ? AUTO_TONE_FEW_RETRY_MS : AUTO_TONE_RETRY_MS;
-  if (last.at && !last.ok && Date.now() - last.at < waitMs) return false;
+  // 찾는 기간이 바뀌었으면(예: 180일 → 2년) 예전 실패 기록과 상관없이 다시 시도
+  const sameRange = Number(last.days || 180) === AUTO_TONE_DAYS;
+  if (last.at && !last.ok && sameRange && Date.now() - last.at < waitMs) return false;
 
-  autoToneRunning = (async () => {
-    setStatus('예전에 단 답글로 내 말투를 만드는 중이에요… (20초쯤 걸려요)');
+  autoToneRuns[ch] = (async () => {
+    cfg.status(`${cfg.sourceNoun}으로 ${ch === 'review' ? '내 말투를' : '응대 지침을'} 만드는 중이에요… (30초~1분쯤 걸려요)`);
+    paintAutoToneBusy(ch);
     try {
       const res = await sendRuntimeJob({
-        type: 'AUTO_TONE_FROM_SELLER_JOB',
-        payload: { days: 180, apiKey: settings.apiKey || '', model: CONFIG.GEMINI_MODEL },
+        type: cfg.job,
+        payload: { days: AUTO_TONE_DAYS, apiKey: settings.apiKey || '', model: CONFIG.GEMINI_MODEL },
       });
       const count = Number(res.sampleCount) || 0;
-      await storageSet({ [AUTO_TONE_STATE_KEY]: { at: Date.now(), ok: true, count } });
-      setStatus(`최근 답글 ${count}개로 내 말투를 만들었어요. 「말투 설정」에서 보고 바꿀 수 있어요.`);
+      // 마지막 단계(저장)까지 체크되는 모습을 잠깐 보여 준 뒤 마무리
+      setAutoTonePhase(3, count, ch);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await storageSet({ [cfg.stateKey]: { at: Date.now(), ok: true, count, days: AUTO_TONE_DAYS } });
+      cfg.status(
+        ch === 'review'
+          ? `최근 답글 ${count}개로 내 말투를 만들었어요. 「말투 설정」에서 보고 바꿀 수 있어요.`
+          : `최근 문의 답변 ${count}개로 응대 지침을 만들었어요. 「말투 설정」에서 보고 바꿀 수 있어요.`
+      );
       if (typeof trackAnalyticsEvent === 'function') {
-        trackAnalyticsEvent('auto_tone_success', { channel: 'review', count, free: !!res.autoFree });
+        trackAnalyticsEvent('auto_tone_success', { channel: ch, count, free: !!res.autoFree });
       }
       if (typeof showUxToast === 'function') {
         showUxToast({
-          title: '내 말투를 만들었어요',
-          body: `예전에 단 답글 ${count}개를 보고 배운 말투로 답글을 만들어요.`,
-          actionLabel: '말투 보기',
+          title: ch === 'review' ? '내 말투를 만들었어요' : '응대 지침을 만들었어요',
+          body:
+            ch === 'review'
+              ? `예전에 단 답글 ${count}개를 보고 배운 말투로 답글을 만들어요.`
+              : `예전 문의 답변 ${count}개를 보고 배운 방식으로 답변을 만들어요. 배송비·사양 같은 정보는 「상품·정책 정보」에 적어 두면 더 정확해요.`,
+          actionLabel: ch === 'review' ? '말투 보기' : '지침 보기',
           onAction: () => {
-            switchTab('work');
-            setReviewPanelMode('style');
+            switchTab(cfg.tab);
+            cfg.setMode('style');
           },
           ms: 9000,
         });
@@ -1350,21 +1420,163 @@ async function maybeAutoTone() {
     } catch (err) {
       const msg = err?.message || String(err);
       const few = isFewSamplesError(msg);
-      await storageSet({ [AUTO_TONE_STATE_KEY]: { at: Date.now(), ok: false, reason: few ? 'few' : 'error' } });
-      setStatus(
+      await storageSet({
+        [cfg.stateKey]: { at: Date.now(), ok: false, reason: few ? 'few' : 'error', days: AUTO_TONE_DAYS },
+      });
+      cfg.status(
         few
-          ? '예전 답글이 부족해 말투를 자동으로 만들지 못했어요. 「말투 설정」에서 답글을 골라 만들 수 있어요.'
-          : `말투를 자동으로 만들지 못했어요. 「말투 설정」에서 직접 만들 수 있어요. (${msg})`
+          ? msg.split(/\r?\n/)[0] + ' 「말투 설정」에서 직접 만들 수 있어요.'
+          : `${cfg.nounObj} 자동으로 만들지 못했어요. 「말투 설정」에서 직접 만들 수 있어요. (${msg})`
       );
       if (typeof trackAnalyticsEvent === 'function') {
-        trackAnalyticsEvent('auto_tone_fail', { channel: 'review', reason: few ? 'few' : 'error', error: msg.slice(0, 120) });
+        trackAnalyticsEvent('auto_tone_fail', { channel: ch, reason: few ? 'few' : 'error', error: msg.slice(0, 120) });
       }
       return false;
     }
   })().finally(() => {
-    autoToneRunning = null;
+    autoToneRuns[ch] = null;
+    clearAutoToneBusy(ch);
   });
-  return autoToneRunning;
+  return autoToneRuns[ch];
+}
+
+/** phase: 1 찾기 · 2 분석 · 3 저장(완료). count 는 찾은 답글 수 */
+function setAutoTonePhase(phase, count = 0, channel = 'review') {
+  const progress = autoToneProgresses[channel];
+  if (!progress) return;
+  if (phase === 3) progress.finish(channel === 'review' ? '다 됐어요! 내 말투를 저장했어요' : '다 됐어요! 응대 지침을 저장했어요');
+  else progress.setPhase(phase, count);
+}
+
+/** 백그라운드가 저장하는 sampleFlow 로 지금 단계를 알아낸다 */
+function syncAutoTonePhaseFromSettings(settings) {
+  for (const ch of Object.keys(AUTO_TONE_CHANNELS)) {
+    if (!autoToneRuns[ch]) continue;
+    const flow = settings?.[AUTO_TONE_CHANNELS[ch].flowKey] || {};
+    if (flow.analyzing) setAutoTonePhase(2, Number(flow.loadedCount) || 0, ch);
+    else if (flow.fetching) setAutoTonePhase(1, 0, ch);
+    else if (Number(flow.loadedCount) > 0 && Number(flow.loadedAt) >= autoToneStartedAt[ch]) {
+      setAutoTonePhase(2, Number(flow.loadedCount), ch);
+    }
+  }
+}
+
+/** 자동으로 만드는 동안: 시작 버튼을 막고 말투 카드에 진행 표시를 보여 준다 */
+function paintAutoToneBusy(channel = 'review') {
+  const cfg = AUTO_TONE_CHANNELS[channel];
+  document.body.classList.add(cfg.busyClass);
+  const btn = cfg.btn();
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = channel === 'review' ? '내 말투 만드는 중…' : '응대 지침 만드는 중…';
+  }
+  const banner = cfg.banner();
+  const sub = banner?.querySelector('.active-style-sub');
+  if (sub) {
+    sub.hidden = false;
+    sub.textContent = `${channel === 'review' ? '예전 답글' : '예전 문의 답변'}으로 만드는 중… 30초~1분`;
+  }
+  if (!autoToneProgresses[channel] && banner && typeof createAutoToneProgress === 'function') {
+    autoToneStartedAt[channel] = Date.now();
+    autoToneProgresses[channel] = createAutoToneProgress(banner, {
+      id: cfg.progressId,
+      itemNoun: channel === 'review' ? '답글' : '답변',
+      analyzeLabel: channel === 'review' ? '말투 분석' : '지침 분석',
+      tips:
+        channel === 'review'
+          ? undefined
+          : [
+              '최근 문의부터 거슬러 올라가며 예전 답변을 찾고 있어요',
+              '질문마다 어떻게 답했는지 응대 방식을 살펴보고 있어요',
+              '인사, 사과, 안내 문장의 습관도 같이 배워요',
+              '끝나면 바로 이 방식으로 문의 답변을 만들 수 있어요',
+            ],
+    });
+  }
+}
+
+function clearAutoToneBusy(channel = 'review') {
+  const cfg = AUTO_TONE_CHANNELS[channel];
+  autoToneProgresses[channel]?.destroy();
+  autoToneProgresses[channel] = null;
+  document.body.classList.remove(cfg.busyClass);
+  const btn = cfg.btn();
+  if (btn) btn.disabled = !cfg.hasRows();
+  chrome.storage.local.get([cfg.draftKey(), CONFIG.SETTINGS_KEY], (r) => {
+    cfg.restoreButton(r[cfg.draftKey()]);
+    cfg.style()?.syncFromSettings?.(r[CONFIG.SETTINGS_KEY] || {});
+  });
+}
+
+/* ---------- 말투 지우고 다시 만들기 (말투 설정 화면 맨 아래) ---------- */
+function updateStyleResetRows(settings) {
+  document.querySelectorAll('[data-style-reset]').forEach((row) => {
+    row.hidden = !isStyleConfigured(settings || {}, row.dataset.styleReset);
+  });
+}
+
+async function onResetStyle(channel) {
+  const isInquiry = channel === 'inquiry';
+  const name = isInquiry ? '상품문의 응대 지침' : '리뷰 말투';
+  const nameObj = isInquiry ? name + '을' : name + '를'; // 받침에 맞는 조사
+  const ok = window.confirm(
+    [
+      `${nameObj} 지우고 처음부터 다시 만들까요?`,
+      '',
+      '지워지는 항목',
+      `· 지금 쓰는 ${name}(직접 고친 지침 포함)`,
+      '',
+      '그대로 남는 항목',
+      '· 가져온 리뷰·문의, 만든 답글',
+      '· 로그인·구독',
+      '',
+      isInquiry
+        ? '지운 뒤 문의를 가져오면 예전 문의 답변으로 응대 지침을 다시 자동으로 만들어요.'
+        : '지운 뒤 리뷰를 가져오면 예전 답글로 말투를 다시 자동으로 만들어요.',
+    ].join('\n')
+  );
+  if (!ok) return;
+
+  const data = await storageGet([CONFIG.SETTINGS_KEY]);
+  const settings = data[CONFIG.SETTINGS_KEY] || {};
+  const flowKey = isInquiry ? 'inquirySampleFlow' : 'sampleFlow';
+  const toneProfileKey = isInquiry ? 'inquiryToneProfile' : 'toneProfile';
+  const patch = clearLearnedStyleSettingsPatch(settings, isInquiry ? 'inquiry' : 'review');
+  patch[toneProfileKey] = null;
+  patch[flowKey] = {
+    ...(patch[flowKey] || {}),
+    source: '',
+    sourceLabel: '',
+    loadedAt: null,
+    loadedCount: 0,
+    fetching: false,
+    analyzing: false,
+    lastError: '',
+    lastErrorAt: null,
+  };
+  await storageSet({ [CONFIG.SETTINGS_KEY]: patch });
+  // 자동 말투 기록도 지워서, 다음 가져오기 때 다시 자동으로 만든다
+  await storageRemove(AUTO_TONE_CHANNELS[isInquiry ? 'inquiry' : 'review'].stateKey);
+
+  const done = `${nameObj} 지웠어요.`;
+  if (isInquiry) setInquiryStatus(`${done} 문의를 가져오면 예전 답변으로 다시 자동으로 만들어요.`);
+  else setStatus(`${done} 리뷰를 가져오면 예전 답글로 다시 자동으로 만들어요.`);
+  if (typeof showUxToast === 'function') {
+    showUxToast({
+      title: `${nameObj} 지웠어요`,
+      body: isInquiry
+        ? '지금 바로 예전 문의 답변으로 다시 만들 수 있어요. 판매자센터 상품문의 화면이 열려 있어야 해요.'
+        : '지금 바로 예전 답글로 다시 만들 수 있어요. 판매자센터 리뷰 관리 화면이 열려 있어야 해요.',
+      actionLabel: '지금 다시 만들기',
+      onAction: () => {
+        const ch = isInquiry ? 'inquiry' : 'review';
+        switchTab(AUTO_TONE_CHANNELS[ch].tab);
+        AUTO_TONE_CHANNELS[ch].setMode('work');
+        void maybeAutoTone(ch).catch(() => {});
+      },
+      ms: 10000,
+    });
+  }
 }
 
 async function ensureStyleOrFocus(channel) {
@@ -1882,6 +2094,8 @@ async function onFetchInquiries() {
     if (typeof trackAnalyticsEvent === 'function') {
       trackAnalyticsEvent('fetch_success', { channel: 'inquiry', count: inquiryRows.length });
     }
+    // 첫 가져오기: 응대 지침이 없으면 예전 문의 답변으로 바로 만들어 둔다 (기다리지 않음)
+    void maybeAutoTone('inquiry').catch(() => {});
   } catch (err) {
     const msg = err.message || String(err);
     if (typeof trackAnalyticsEvent === 'function') {
@@ -2077,6 +2291,7 @@ function onStorageChanged(changes, area) {
     const settings = changes[CONFIG.SETTINGS_KEY].newValue || {};
     reviewStyle.syncFromSettings(settings);
     inquiryStyle.syncFromSettings(settings);
+    updateStyleResetRows(settings);
   }
   if (changes[CONFIG.PROGRESS_KEY]) {
     chrome.runtime.sendMessage({ type: 'GET_JOB_STATUS' }, (response) => {
@@ -2116,6 +2331,14 @@ function onStorageChanged(changes, area) {
   if (changes.uxFocusStyle || changes.uxAfterStyle) {
     consumeUxFlags().catch(() => {});
   }
+  // 위 갱신들이 시작 버튼·말투 카드를 원래 문구로 되돌려도, 자동 말투 중이면 다시 "만드는 중"으로
+  if (autoToneRuns.review && (changes[CONFIG.SETTINGS_KEY] || changes[CONFIG.DRAFT_KEY] || changes[CONFIG.PARSE_CACHE_KEY])) {
+    paintAutoToneBusy('review');
+  }
+  if (autoToneRuns.inquiry && (changes[CONFIG.SETTINGS_KEY] || changes[INQUIRY_DRAFT_KEY] || changes[INQUIRY_PARSE_CACHE_KEY])) {
+    paintAutoToneBusy('inquiry');
+  }
+  if (changes[CONFIG.SETTINGS_KEY]) syncAutoTonePhaseFromSettings(changes[CONFIG.SETTINGS_KEY].newValue || {});
 }
 
 function refreshJobStatus() {

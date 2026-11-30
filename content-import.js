@@ -257,6 +257,8 @@
     const result = await fetchRepliedReviewPages(maxDays, {
       maxItems: maxSamples * 3,
       maxPagesPerWindow: maxPagesForRepliedSearch(maxDays),
+      // 최근 3개월부터 거슬러 올라가다 말투에 쓸 답글이 충분히 모이면 바로 멈춘다
+      enoughWithBody: maxSamples,
     });
 
     const samples = result.catalog.filter((item) => item.hasBody).map((item) => item.comment);
@@ -278,16 +280,17 @@
     const withBodyCount = result.withBodyCount || 0;
     const scannedDays = result.searchedDays || maxDays;
 
+    // '말투에 쓸 예전 답글' 문구는 사이드 패널이 "답글이 부족함"으로 알아보는 표시이니 바꾸지 말 것
     if (withBodyCount > 0) {
       throw new Error(
-        `답글 ${withBodyCount}건을 찾았지만 본문을 읽지 못했습니다.\n` +
-          '「답글 선택 · 스타일 분석」 화면에서 직접 고르거나, 엑셀/직접 입력을 사용해 주세요.'
+        `최근 ${formatDaysAsYears(scannedDays)} 동안 말투에 쓸 예전 답글을 ${withBodyCount}개만 찾았어요. 말투를 만들려면 2개 이상 필요해요.\n` +
+          '「말투 설정」에서 답글을 골라 만들거나, 예전 답글을 붙여넣어 만들 수 있어요.'
       );
     }
 
     throw new Error(
-      `최근 ${scannedDays}일(약 ${formatDaysAsYears(scannedDays)}) 내 답글 본문을 읽을 수 있는 리뷰가 2건 미만입니다(${totalScanned}건 검색).\n` +
-        '기간을 늘리거나 직접 샘플을 입력해 주세요.'
+      `최근 ${formatDaysAsYears(scannedDays)} 동안 말투에 쓸 예전 답글을 찾지 못했어요(리뷰 ${totalScanned}건 확인).\n` +
+        '「말투 설정」에서 예전 답글을 붙여넣거나 직접 지침을 써서 만들 수 있어요.'
     );
   }
 
@@ -302,6 +305,7 @@
   async function fetchRepliedReviewPages(maxLookbackDays, options = {}) {
     const maxItems = Math.max(2, Number(options.maxItems) || 80);
     const maxPagesPerWindow = Math.max(1, Number(options.maxPagesPerWindow) || 3);
+    const enoughWithBody = Math.max(0, Number(options.enoughWithBody) || 0);
     const searchUrl = await resolveSearchUrl();
     const catalog = [];
     const seenIds = new Set();
@@ -309,15 +313,18 @@
     let windowsScanned = 0;
     let searchedDays = 0;
     const windows = buildLookbackWindows(maxLookbackDays);
+    const isEnough = () =>
+      catalog.length >= maxItems ||
+      (enoughWithBody > 0 && catalog.filter((entry) => entry.hasBody).length >= enoughWithBody);
 
     for (const window of windows) {
-      if (catalog.length >= maxItems) break;
+      if (isEnough()) break;
 
       let page = 0;
       let hasMore = true;
       let windowHadResults = false;
 
-      while (hasMore && catalog.length < maxItems && page < maxPagesPerWindow) {
+      while (hasMore && !isEnough() && page < maxPagesPerWindow) {
         const payload = buildSearchPayload(page, window, { onlyReplied: true });
         let json;
 
@@ -366,7 +373,7 @@
       windowsScanned += 1;
       searchedDays = window.startDaysAgo;
 
-      if (windowHadResults && catalog.length >= maxItems) break;
+      if (windowHadResults && isEnough()) break;
     }
 
     await enrichCatalogComments(catalog, searchUrl);

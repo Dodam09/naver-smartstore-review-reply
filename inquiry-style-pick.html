@@ -339,18 +339,22 @@
         </span>
       </div>
       <h1>상품문의 응대 지침서</h1>
-      <p class="sub">이 화면은 <strong>말투·응대 지침만</strong> 만듭니다. 상품정보는 따로 「지식 관리」에서 하세요.</p>
-      <div class="page-why">
-        <p class="page-why-kicker">왜 이 화면인가요?</p>
-        <p class="page-why-title">예전에 단 문의 답변으로 <strong>이 스토어 안내 방식</strong>을 만듭니다.</p>
-        <ol>
-          <li>판매자센터에서 기존 문의/답변을 불러옵니다.</li>
-          <li>쓸 만한 답변 <strong>2건 이상</strong>을 고릅니다.</li>
-          <li>「지침서 만들기」만 누르면 말투 지침이 저장됩니다.</li>
-        </ol>
-      </div>
+      <p class="sub">예전 문의 답변을 보고 이 스토어의 응대 방식을 배워요. 배송비·사양 같은 정보는 「상품·정책 정보」에서 따로 적어요.</p>
+      <section class="auto-card" id="autoCard">
+        <div class="auto-card-row">
+          <div class="auto-card-text">
+            <span class="auto-card-badge">추천</span>
+            <h2 class="auto-card-title">자동으로 만들기</h2>
+            <p class="auto-card-desc">최근 문의부터 거슬러 올라가며 쓸 만한 답변을 알아서 골라요. 최대 2년 · 15개까지 살펴봐요.</p>
+          </div>
+          <button type="button" class="auto-create-btn" id="autoCreateBtn">자동으로 만들기</button>
+        </div>
+        <div class="auto-progress-host" id="autoProgressHost"></div>
+      </section>
     </div>
   </header>
+
+  <div class="manual-divider"><span>또는 직접 골라서 만들기</span></div>
 
   <div class="toolbar">
     <select id="daysSelect" aria-label="조회 기간"></select>
@@ -399,6 +403,7 @@
   <script src="lib/tone-presets.js"></script>
   <script src="lib/guideline-items.js"></script>
   <script src="lib/style-apply-confirm.js"></script>
+  <script src="lib/auto-tone-progress.js"></script>
   <script src="inquiry-style-pick.js"></script>
 </body>
 </html>

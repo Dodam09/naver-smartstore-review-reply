@@ -18,6 +18,8 @@ const els = {
   stepList: document.getElementById('stepList'),
   stepAnalyze: document.getElementById('stepAnalyze'),
   stepDone: document.getElementById('stepDone'),
+  autoCreateBtn: document.getElementById('autoCreateBtn'),
+  autoProgressHost: document.getElementById('autoProgressHost'),
 };
 
 let catalog = [];
@@ -25,13 +27,15 @@ let selectedIds = new Set();
 let filterText = '';
 let isLoading = false;
 let isAnalyzing = false;
+let isAutoCreating = false;
 let analyzeTick = null;
 let analyzePct = 70;
 
 init();
 
 async function init() {
-  renderLookupDayOptions(els.daysSelect, { includeLong: true, selected: 7 });
+  // 답변이 드문 스토어가 많아 1주일로는 거의 안 나온다
+  renderLookupDayOptions(els.daysSelect, { includeLong: true, selected: 90 });
 
   els.reloadBtn.addEventListener('click', loadCatalog);
   els.daysSelect.addEventListener('change', loadCatalog);
@@ -42,6 +46,7 @@ async function init() {
   els.selectAllBtn.addEventListener('click', selectAllReadable);
   els.clearBtn.addEventListener('click', clearSelection);
   els.analyzeBtn.addEventListener('click', onAnalyzeSelected);
+  els.autoCreateBtn?.addEventListener('click', onAutoCreate);
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === 'INQUIRY_CATALOG_PROGRESS_UI') {
       applyCatalogProgress(message.payload || {});
@@ -51,9 +56,9 @@ async function init() {
   if (typeof showUxToast === 'function') {
     showUxToast({
       title: '이 화면은 응대 지침만 만들어요',
-      body: '기존 문의 답변 2건 이상으로 말투·응대 지침만 만듭니다. 상품정보는 지식 관리에서 따로 하세요.',
-      actionLabel: '답변 목록 불러오기',
-      onAction: () => els.reloadBtn?.click(),
+      body: '「자동으로 만들기」를 누르면 예전 문의 답변을 알아서 골라 만들어요. 직접 고르고 싶으면 아래에서 답변 목록을 불러오세요.',
+      actionLabel: '자동으로 만들기',
+      onAction: () => els.autoCreateBtn?.click(),
       hintId: 'inquiry-style-pick-why',
       ms: 12000,
     });
@@ -267,7 +272,7 @@ function updateCounts() {
     uniqueCount < selectedReadable.length
       ? `${selectedReadable.length}개 선택 · 고유 ${uniqueCount}개`
       : `${selectedReadable.length}개 선택`;
-  els.analyzeBtn.disabled = isAnalyzing || uniqueCount < 2;
+  els.analyzeBtn.disabled = isAnalyzing || isAutoCreating || uniqueCount < 2;
   els.analyzeBtn.textContent = isAnalyzing
     ? '지침서 만드는 중...'
     : `선택한 ${selectedReadable.length}개로 지침서 만들기`;
@@ -319,63 +324,13 @@ async function onAnalyzeSelected() {
       },
     });
 
-    const sampleText = samples.join('\n\n---\n\n');
-    const analyzedFingerprint = samples.map((s) => s.slice(0, 120)).join('\n---\n');
-    const existing = (await storageGet([CONFIG.SETTINGS_KEY]))[CONFIG.SETTINGS_KEY] || {};
-    const flowPatch = {
-      inquirySampleReplies: sampleText,
-      inquirySampleFlow: {
-        ...(existing.inquirySampleFlow || {}),
-        source: 'seller-pick',
-        sourceLabel: `판매자센터 문의 지침서 (${pairs.length}건)`,
-        loadedAt: Date.now(),
-        loadedCount: samples.length,
-        analyzedAt: Date.now(),
-        analyzedCount: response.sampleCount || samples.length,
-        analyzedFingerprint,
-        fetching: false,
-        analyzing: false,
-        lastError: '',
-      },
-    };
-
     stopAnalyzeProgress();
     setProgress(100, `지침서 작성 완료 · ${response.sampleCount || pairs.length}건 · 확인 대기`, 'done');
-
-    const confirm = await confirmAndApplyLearnedStyle(existing, 'inquiry', response, flowPatch);
-    if (!confirm.applied) {
-      setProgress(100, '지침서는 만들었지만 적용하지 않았습니다.', 'done');
-      setBanner(
-        confirm.choice === 'keep'
-          ? '분석은 완료했지만 기존 스타일을 유지했습니다.'
-          : '새 스타일 적용을 취소했습니다.',
-        'warn'
-      );
-      return;
-    }
-
-    await storageSet({ [CONFIG.SETTINGS_KEY]: confirm.patch });
-
-    if (confirm.cleared) {
-      setProgress(100, '지침을 모두 지웠습니다.', 'done');
-      setBanner('지침을 모두 지웠습니다. 답글 만들기 전에 다시 만들면 됩니다.', 'warn');
-      return;
-    }
-
-    setProgress(100, `지침서 저장 완료 · ${response.sampleCount || pairs.length}건 반영`, 'done');
-    setBanner(
-      `✓ 응대 지침서 저장 · ${response.sampleCount || pairs.length}건 실제 답변을 반영했습니다.`,
-      'success'
-    );
-    if (typeof showUxGuide === 'function') {
-      showUxGuide({
-        title: '응대 지침서가 저장됐어요',
-        body: '이제 이 지침으로 문의 답글 초안을 만들 수 있어요. 상품정보는 지식 관리에서 따로 등록하세요.',
-        actionLabel: '이 지침으로 답글 만들러 가기',
-        tone: 'ok',
-        onAction: () => typeof openWorkAfterStyle === 'function' && openWorkAfterStyle('inquiry'),
-      });
-    }
+    await applyInquiryAnalysis(samples, pairs.length, response, {
+      source: 'seller-pick',
+      sourceLabel: `판매자센터 문의 지침서 (${pairs.length}건)`,
+      showProgress: true,
+    });
   } catch (err) {
     setBanner(`분석 오류: ${err.message}`, 'error');
     stopAnalyzeProgress();
@@ -383,6 +338,141 @@ async function onAnalyzeSelected() {
   } finally {
     isAnalyzing = false;
     updateCounts();
+  }
+}
+
+/**
+ * 분석 결과를 "만든 말투 확인" 창으로 보여 주고, 저장을 고르면 적용한다.
+ * 이미 지침이 있어도 덮어쓰기 전에 물어본다. 저장했으면 true.
+ */
+async function applyInquiryAnalysis(samples, pairCount, response, { source, sourceLabel, showProgress }) {
+  const count = response.sampleCount || pairCount;
+  const sampleText = samples.join('\n\n---\n\n');
+  const analyzedFingerprint = samples.map((s) => s.slice(0, 120)).join('\n---\n');
+  const existing = (await storageGet([CONFIG.SETTINGS_KEY]))[CONFIG.SETTINGS_KEY] || {};
+  const flowPatch = {
+    inquirySampleReplies: sampleText,
+    inquirySampleFlow: {
+      ...(existing.inquirySampleFlow || {}),
+      source,
+      sourceLabel,
+      loadedAt: Date.now(),
+      loadedCount: samples.length,
+      analyzedAt: Date.now(),
+      analyzedCount: count,
+      analyzedFingerprint,
+      fetching: false,
+      analyzing: false,
+      lastError: '',
+    },
+  };
+
+  const confirm = await confirmAndApplyLearnedStyle(existing, 'inquiry', response, flowPatch);
+  if (!confirm.applied) {
+    if (showProgress) setProgress(100, '지침서는 만들었지만 적용하지 않았습니다.', 'done');
+    setBanner(
+      confirm.choice === 'keep'
+        ? '분석은 완료했지만 기존 응대 지침을 그대로 두었어요.'
+        : '새 응대 지침 적용을 취소했어요.',
+      'warn'
+    );
+    return false;
+  }
+
+  await storageSet({ [CONFIG.SETTINGS_KEY]: confirm.patch });
+
+  if (confirm.cleared) {
+    if (showProgress) setProgress(100, '지침을 모두 지웠습니다.', 'done');
+    setBanner('지침을 모두 지웠습니다. 답글 만들기 전에 다시 만들면 됩니다.', 'warn');
+    return false;
+  }
+
+  if (showProgress) setProgress(100, `지침서 저장 완료 · ${count}건 반영`, 'done');
+  setBanner(`✓ 응대 지침서를 저장했어요 · 실제 답변 ${count}건을 반영했어요.`, 'success');
+  if (typeof showUxGuide === 'function') {
+    showUxGuide({
+      title: '응대 지침서가 저장됐어요',
+      body: '이제 이 지침으로 문의 답글 초안을 만들 수 있어요. 배송비·사양 같은 정보는 「상품·정책 정보」에 적어 두면 더 정확해요.',
+      actionLabel: '이 지침으로 답글 만들러 가기',
+      tone: 'ok',
+      onAction: () => typeof openWorkAfterStyle === 'function' && openWorkAfterStyle('inquiry'),
+    });
+  }
+  return true;
+}
+
+/* ---------- 자동으로 만들기: 최근 문의부터 거슬러 올라가며 답변 15개까지 알아서 골라 분석 ---------- */
+function setAutoBusy(busy) {
+  isAutoCreating = busy;
+  document.body.classList.toggle('auto-creating', busy);
+  if (els.autoCreateBtn) {
+    els.autoCreateBtn.disabled = busy;
+    els.autoCreateBtn.textContent = busy ? '만드는 중…' : '자동으로 만들기';
+  }
+  els.reloadBtn.disabled = busy || isLoading;
+  updateCounts();
+}
+
+async function onAutoCreate() {
+  if (isAutoCreating || isAnalyzing) return;
+
+  const settings = (await storageGet([CONFIG.SETTINGS_KEY]))[CONFIG.SETTINGS_KEY] || {};
+  const apiKey = settings.apiKey || '';
+  if (!(await hasAiCredentialsAsync(apiKey))) {
+    setBanner('AI 연결이 필요해요.\n[계정]에서 로그인하거나 API 키를 확인해 주세요.', 'warn');
+    return;
+  }
+
+  setAutoBusy(true);
+  const progress =
+    typeof createAutoToneProgress === 'function' && els.autoProgressHost
+      ? createAutoToneProgress(els.autoProgressHost, {
+          itemNoun: '답변',
+          analyzeLabel: '지침 분석',
+          tips: [
+            '최근 문의부터 거슬러 올라가며 예전 답변을 찾고 있어요',
+            '질문마다 어떻게 답했는지 응대 방식을 살펴보고 있어요',
+            '인사, 사과, 안내 문장의 습관도 같이 배워요',
+            '끝나면 만든 지침을 보여 드릴게요',
+          ],
+        })
+      : null;
+  setBanner('판매자센터에서 예전 문의 답변을 찾고 있어요…', 'info');
+
+  // 찾기가 끝나면(답변 수가 저장되면) 2단계로 넘긴다
+  const onStorage = (changes, area) => {
+    if (area !== 'local' || !changes[CONFIG.SETTINGS_KEY]) return;
+    const flow = changes[CONFIG.SETTINGS_KEY].newValue?.inquirySampleFlow || {};
+    if (!flow.fetching && Number(flow.loadedCount) > 0) progress?.setPhase(2, Number(flow.loadedCount));
+  };
+  chrome.storage.onChanged.addListener(onStorage);
+
+  try {
+    const response = await sendRuntimeMessage({
+      type: 'AUTO_INQUIRY_TONE_FROM_SELLER_JOB',
+      payload: { days: 730, apiKey, model: CONFIG.GEMINI_MODEL, skipPersist: true },
+    });
+    const pairs = Array.isArray(response.pairs) ? response.pairs : [];
+    const samples = pairs.map((p) => p.answer);
+    progress?.finish('다 됐어요! 만든 지침을 확인해 주세요');
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    progress?.destroy();
+    const count = response.sampleCount || pairs.length;
+    await applyInquiryAnalysis(samples, pairs.length, response, {
+      source: 'seller-auto',
+      sourceLabel: `최근 답변 자동 (${count}개)`,
+    });
+  } catch (err) {
+    progress?.destroy();
+    const msg = String(err?.message || err);
+    if (/말투에 쓸 예전 답|2개 미만|2건 미만/.test(msg)) {
+      setBanner(`${msg.split(/\r?\n/)[0]}\n아래에서 직접 고르거나, 사이드 패널 「말투 설정」에서 직접 지침을 써서 만들 수 있어요.`, 'warn');
+    } else {
+      setBanner(formatFetchError(msg), 'error');
+    }
+  } finally {
+    chrome.storage.onChanged.removeListener(onStorage);
+    setAutoBusy(false);
   }
 }
 

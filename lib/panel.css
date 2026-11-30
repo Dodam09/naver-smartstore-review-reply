@@ -2272,3 +2272,92 @@ button.danger {
 .panel.inquiry:has(#inquiryStylePanel.active) > .active-style-panel {
   display: none;
 }
+
+/* ---------- 자동 말투 진행 표시 ---------- */
+body.auto-tone-busy #reviewActiveStylePrompt,
+body.auto-tone-busy #reviewActiveStyleChangeBtn,
+body.auto-tone-busy-inquiry #inquiryActiveStylePrompt,
+body.auto-tone-busy-inquiry #inquiryActiveStyleChangeBtn {
+  display: none;
+}
+body.auto-tone-busy #reviewActiveStyleBanner,
+body.auto-tone-busy-inquiry #inquiryActiveStyleBanner {
+  box-shadow: 0 0 0 1.5px var(--ss-green-line), 0 6px 20px rgba(3, 199, 90, 0.1);
+}
+body.auto-tone-busy #reviewActiveStyleBanner .active-style-header::before,
+body.auto-tone-busy-inquiry #inquiryActiveStyleBanner .active-style-header::before {
+  background-color: var(--ss-green-soft);
+  animation: atpPulse 1.6s ease-in-out infinite;
+}
+body.auto-tone-busy #selectBtn,
+body.auto-tone-busy-inquiry #inquirySelectBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--ss-green-soft);
+  color: var(--ss-green-strong);
+}
+body.auto-tone-busy #selectBtn::before,
+body.auto-tone-busy-inquiry #inquirySelectBtn::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: atpSpin 0.8s linear infinite;
+}
+
+/* 말투 지우고 다시 만들기 (말투 설정 맨 아래) */
+.style-reset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow-1);
+}
+.style-reset[hidden] {
+  display: none;
+}
+.style-reset-text {
+  flex: 1;
+  min-width: 0;
+}
+.style-reset-text b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ss-ink);
+}
+.style-reset-text span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ss-muted);
+}
+button.style-reset-btn {
+  flex: none;
+  width: auto;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-danger-soft);
+  color: var(--ss-danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+button.style-reset-btn:hover {
+  background: #fee2e2;
+}
+
+/* 비어 있는 안내 칸은 숨김 */
+.sample-flow-status:empty {
+  display: none;
+}

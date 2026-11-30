@@ -35,6 +35,10 @@ async function launch() {
     viewport: { width: 400, height: 860 },
     args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
   });
+  // 서버(운영·로컬)에는 아무 요청도 보내지 않는다 — 가짜 로그인 정보가 운영 서버로 가지 않게
+  await context.route(/^https?:\/\/(naver-smartstore-review-reply-production\.up\.railway\.app|127\.0\.0\.1|localhost)(:\d+)?\//, (route) =>
+    route.abort()
+  );
   let [sw] = context.serviceWorkers();
   if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 });
   return { context, sw, profile, extId: new URL(sw.url()).host };
@@ -51,10 +55,34 @@ async function installStubs(sw, mode) {
         if (mode === 'few') {
           throw new Error('최근 180일(약 180일) 내 답글 본문을 읽을 수 있는 리뷰가 2건 미만입니다(1건 검색).');
         }
+        await new Promise((r) => setTimeout(r, 1200)); // 판매자센터에서 찾는 시간 흉내
         return { samples, sampleCount: samples.length, days: payload.days };
       };
+      // 상품문의: 예전 "문의 + 답변" 목록
+      globalThis.relayInquiryTabMessage = async (type, payload) => {
+        globalThis.__autoToneCalls.push({ kind: 'relay-inquiry', type, payload });
+        if (type !== 'FETCH_INQUIRY_REPLY_CATALOG') throw new Error(`unexpected inquiry relay ${type}`);
+        await new Promise((r) => setTimeout(r, 1000));
+        const catalog = (mode === 'few' ? samples.slice(0, 1) : samples).map((answer, i) => ({
+          id: `q${i}`,
+          question: ['필터 따로 파나요?', '식세기 되나요?', '언제 출고돼요?'][i] || '문의',
+          answer,
+          hasAnswer: true,
+          product: '무선 미니 가습기',
+          productNo: '123',
+        }));
+        return { catalog, withAnswerCount: catalog.length, searchedDays: payload.days };
+      };
       globalThis.postAiApi = async (apiPath, body) => {
-        globalThis.__autoToneCalls.push({ kind: 'api', path: apiPath, auto: body?.auto, samples: body?.samples?.length });
+        globalThis.__autoToneCalls.push({
+          kind: 'api',
+          path: apiPath,
+          auto: body?.auto,
+          context: body?.context,
+          samples: body?.samples?.length,
+          pairs: body?.pairs?.length || 0,
+        });
+        await new Promise((r) => setTimeout(r, 1500)); // 분석에 걸리는 시간 흉내
         return { ok: true, prompt, toneProfile: null, sampleCount: body?.samples?.length || 0, autoFree: true };
       };
     },
@@ -111,9 +139,42 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`chrome-extension://${extId}/popup.html`);
   await page.waitForTimeout(1200);
+  const openedPages = [];
+  context.on('page', (p) => openedPages.push(p));
   const workTab = context.waitForEvent('page', { timeout: 20000 }).catch(() => null);
   await page.click('#selectBtn');
+  await page.waitForTimeout(400);
+  const busy = await page.evaluate(() => {
+    const b = document.getElementById('selectBtn');
+    return { disabled: b.disabled, text: b.textContent, card: document.querySelector('#reviewActiveStyleBanner .active-style-sub')?.textContent || '' };
+  });
+  const phaseOf = () =>
+    page.evaluate(() => ({
+      active: document.querySelector('#autoToneProgress .atp-step.active')?.dataset.step || '',
+      done: [...document.querySelectorAll('#autoToneProgress .atp-step.done')].map((s) => s.dataset.step).join(','),
+      label1: document.querySelector('#autoToneProgress [data-step="1"] .atp-label')?.textContent || '',
+      tip: document.querySelector('#autoToneProgress .atp-tip')?.textContent || '',
+    }));
+  const phase1 = await phaseOf();
+  await page.screenshot({ path: path.join(__dirname, 'out', 'auto-tone-busy-1.png') }).catch(() => {});
+  await page.click('#selectBtn', { force: true, timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(1300);
+  const phase2 = await phaseOf();
+  await page.screenshot({ path: path.join(__dirname, 'out', 'auto-tone-busy-2.png') }).catch(() => {});
+  await page
+    .waitForFunction(() => document.querySelectorAll('#autoToneProgress .atp-step.done').length === 3, null, { timeout: 5000 })
+    .catch(() => {});
+  const phase3 = await phaseOf();
+  await page.screenshot({ path: path.join(__dirname, 'out', 'auto-tone-busy-3.png') }).catch(() => {});
   const opened = await workTab;
+  await page.waitForTimeout(1500);
+  record('busy_blocks_start_button', busy.disabled && /만드는 중/.test(busy.text) && /만드는 중/.test(busy.card), busy);
+  record(
+    'progress_steps_advance',
+    phase1.active === '1' && !!phase1.tip && phase2.active === '2' && /3개 찾음/.test(phase2.label1) && phase3.done === '1,2,3',
+    { phase1, phase2, phase3 }
+  );
+  record('double_click_opens_one_work_page', openedPages.length === 1, { opened: openedPages.length });
   await page.waitForTimeout(800);
   const after = await sw.evaluate(async () => {
     const got = await chrome.storage.local.get([CONFIG.SETTINGS_KEY, 'smartstoreAutoToneV1']);
@@ -159,6 +220,200 @@ try {
   await page.waitForTimeout(800);
   const callsAfter = await sw.evaluate(() => globalThis.__autoToneCalls.length);
   record('few_samples_not_retried_immediately', callsAfter === callsBefore, { callsBefore, callsAfter });
+
+  // 5) 말투 만들기 화면 [자동으로 만들기] → 진행 표시 → 확인 창 → 저장
+  await seed(sw);
+  await installStubs(sw, 'ok');
+  const pick = await context.newPage();
+  await pick.setViewportSize({ width: 1280, height: 900 });
+  const pickErrors = [];
+  pick.on('pageerror', (e) => pickErrors.push(String(e)));
+  await pick.goto(`chrome-extension://${extId}/style-pick.html`);
+  await pick.waitForTimeout(1000);
+  await pick.evaluate(() => document.querySelector('.ux-guide-toast')?.remove());
+  await pick.click('#autoCreateBtn');
+  await pick.waitForTimeout(500);
+  const pickBusy = await pick.evaluate(() => ({
+    disabled: document.getElementById('autoCreateBtn').disabled,
+    steps: document.querySelectorAll('#autoProgressHost .atp-step').length,
+  }));
+  await pick.screenshot({ path: path.join(__dirname, 'out', 'auto-tone-pick-busy.png') }).catch(() => {});
+  const dialog = await pick.waitForSelector('.ss-style-confirm-overlay', { timeout: 15000 }).catch(() => null);
+  await pick.screenshot({ path: path.join(__dirname, 'out', 'auto-tone-pick-confirm.png') }).catch(() => {});
+  if (dialog) await pick.click('.ss-style-confirm-overlay [data-action="apply"]');
+  await pick.waitForTimeout(800);
+  const pickAfter = await sw.evaluate(async () => {
+    const s = (await chrome.storage.local.get(CONFIG.SETTINGS_KEY))[CONFIG.SETTINGS_KEY] || {};
+    const api = globalThis.__autoToneCalls.find((c) => c.kind === 'api');
+    return { tonePresetId: s.tonePresetId, source: s.sampleFlow?.source, apiAuto: api?.auto };
+  });
+  record('pick_page_auto_shows_progress', pickBusy.disabled && pickBusy.steps === 3, pickBusy);
+  record(
+    'pick_page_auto_confirms_then_saves',
+    !!dialog && pickAfter.tonePresetId === 'learned' && pickAfter.source === 'seller-auto' && pickAfter.apiAuto === true,
+    pickAfter
+  );
+  record('pick_page_no_errors', pickErrors.length === 0, { pickErrors });
+
+  // 6) 말투 만들기 화면 · 답글 부족 → 안내만, 저장 없음
+  await seed(sw);
+  await installStubs(sw, 'few');
+  await pick.reload();
+  await pick.waitForTimeout(1000);
+  await pick.evaluate(() => document.querySelector('.ux-guide-toast')?.remove());
+  await pick.click('#autoCreateBtn');
+  await pick.waitForFunction(() => !document.getElementById('autoCreateBtn').disabled, null, { timeout: 15000 }).catch(() => {});
+  const fewBanner = await pick.evaluate(() => ({
+    text: document.getElementById('banner').textContent,
+    cls: document.getElementById('banner').className,
+    progressLeft: document.querySelectorAll('#autoProgressHost .auto-tone-progress').length,
+  }));
+  // 7) 말투 설정 · [말투 지우고 다시 만들기] → 말투·자동 기록 지움, 가져온 리뷰는 그대로
+  await seed(sw, { smartstoreAutoToneV1: { at: Date.now(), ok: true, count: 3, days: 730 } });
+  await sw.evaluate(async (prompt) => {
+    const key = CONFIG.SETTINGS_KEY;
+    await chrome.storage.local.set({
+      [key]: {
+        tonePresetId: 'learned',
+        systemPrompt: prompt,
+        customPresets: [{ id: 'learned', name: '내 스타일', prompt }],
+        sampleFlow: { source: 'seller-auto', sourceLabel: '최근 답글 자동 (3개)', analyzedCount: 3, analyzedAt: Date.now() },
+      },
+    });
+  }, LEARNED_PROMPT);
+  const panel = await context.newPage();
+  await panel.setViewportSize({ width: 400, height: 1400 });
+  await panel.goto(`chrome-extension://${extId}/popup.html`);
+  await panel.waitForTimeout(1200);
+  await panel.click('#reviewModeStyle');
+  await panel.waitForTimeout(400);
+  const rowVisible = await panel.isVisible('[data-style-reset="review"]');
+  await panel.screenshot({ path: path.join(__dirname, 'out', 'style-reset-row.png'), fullPage: true }).catch(() => {});
+  panel.once('dialog', (d) => d.accept());
+  await panel.click('[data-style-reset-btn="review"]');
+  await panel.waitForTimeout(800);
+  const afterReset = await sw.evaluate(async () => {
+    const got = await chrome.storage.local.get([CONFIG.SETTINGS_KEY, 'smartstoreAutoToneV1', 'smartstoreReviewParseCache']);
+    const s = got[CONFIG.SETTINGS_KEY] || {};
+    return {
+      tonePresetId: s.tonePresetId,
+      systemPrompt: s.systemPrompt,
+      learnedLeft: (s.customPresets || []).some((p) => p.id === 'learned'),
+      autoState: got.smartstoreAutoToneV1 || null,
+      rowsKept: got.smartstoreReviewParseCache?.parsedRows?.length || 0,
+    };
+  });
+  const rowHiddenAfter = !(await panel.isVisible('[data-style-reset="review"]'));
+  record(
+    'style_reset_clears_tone_keeps_work',
+    rowVisible &&
+      afterReset.tonePresetId !== 'learned' &&
+      !afterReset.systemPrompt &&
+      !afterReset.learnedLeft &&
+      afterReset.autoState === null &&
+      afterReset.rowsKept === 1 &&
+      rowHiddenAfter,
+    { rowVisible, rowHiddenAfter, afterReset }
+  );
+
+  record('pick_page_few_samples_warns', /warn/.test(fewBanner.cls) && /직접 고르거나/.test(fewBanner.text) && fewBanner.progressLeft === 0, fewBanner);
+
+  // 8) 사이드 패널 · 상품문의: 응대 지침 없이 [답글 만들기 시작] → 자동 지침 → 문의 작업 화면
+  const inquirySeed = {
+    smartstoreInquiryParseCache: {
+      inquiryRows: [{ id: '900001', content: '필터 따로 파나요?', product: '가습기', writer: 'p***' }],
+      sourceLabel: '판매자센터 · 미답변',
+      savedAt: Date.now(),
+    },
+  };
+  await seed(sw, inquirySeed);
+  await installStubs(sw, 'ok');
+  const ip = await context.newPage();
+  await ip.setViewportSize({ width: 400, height: 900 });
+  const ipErrors = [];
+  ip.on('pageerror', (e) => ipErrors.push(String(e)));
+  await ip.goto(`chrome-extension://${extId}/popup.html`);
+  await ip.waitForTimeout(1200);
+  await ip.click('.tabs .tab.inquiry');
+  await ip.waitForTimeout(400);
+  const inquiryTab = context.waitForEvent('page', { timeout: 20000 }).catch(() => null);
+  await ip.click('#inquirySelectBtn');
+  await ip.waitForTimeout(500);
+  const ipBusy = await ip.evaluate(() => ({
+    disabled: document.getElementById('inquirySelectBtn').disabled,
+    text: document.getElementById('inquirySelectBtn').textContent,
+    steps: document.querySelectorAll('#autoToneProgressInquiry .atp-step').length,
+  }));
+  await ip.screenshot({ path: path.join(__dirname, 'out', 'auto-tone-inquiry-busy.png') }).catch(() => {});
+  const openedInquiry = await inquiryTab;
+  await ip.waitForTimeout(800);
+  const ipAfter = await sw.evaluate(async () => {
+    const s = (await chrome.storage.local.get(CONFIG.SETTINGS_KEY))[CONFIG.SETTINGS_KEY] || {};
+    const api = globalThis.__autoToneCalls.find((c) => c.kind === 'api');
+    const relay = globalThis.__autoToneCalls.find((c) => c.kind === 'relay-inquiry');
+    return {
+      presetId: s.inquiryTonePresetId,
+      source: s.inquirySampleFlow?.source,
+      apiAuto: api?.auto,
+      apiContext: api?.context,
+      apiPairs: api?.pairs,
+      relayDays: relay?.payload?.days,
+      relayEnough: relay?.payload?.enoughAnswers,
+    };
+  });
+  record('inquiry_panel_busy_progress', ipBusy.disabled && /만드는 중/.test(ipBusy.text) && ipBusy.steps === 3, ipBusy);
+  record(
+    'inquiry_panel_auto_guideline_then_opens_work',
+    !!openedInquiry &&
+      /inquiry-select\.html/.test(openedInquiry?.url() || '') &&
+      ipAfter.presetId === 'inquiry-learned' &&
+      ipAfter.source === 'seller-auto' &&
+      ipAfter.apiAuto === true &&
+      ipAfter.apiContext === 'inquiry' &&
+      ipAfter.apiPairs === 3 &&
+      ipAfter.relayDays === 730 &&
+      ipAfter.relayEnough === 15,
+    { openedUrl: openedInquiry?.url() || null, ipAfter }
+  );
+  record('inquiry_panel_no_errors', ipErrors.length === 0, { ipErrors });
+  if (openedInquiry) await openedInquiry.close();
+
+  // 9) 상품문의 지침서 화면 [자동으로 만들기] → 확인 창 → 저장
+  await seed(sw, inquirySeed);
+  await installStubs(sw, 'ok');
+  const iq = await context.newPage();
+  await iq.setViewportSize({ width: 1280, height: 900 });
+  const iqErrors = [];
+  iq.on('pageerror', (e) => iqErrors.push(String(e)));
+  await iq.goto(`chrome-extension://${extId}/inquiry-style-pick.html`);
+  await iq.waitForTimeout(1000);
+  await iq.evaluate(() => document.querySelector('.ux-guide-toast')?.remove());
+  await iq.click('#autoCreateBtn');
+  await iq.waitForTimeout(1500);
+  await iq.screenshot({ path: path.join(__dirname, 'out', 'auto-tone-inquiry-pick-busy.png') }).catch(() => {});
+  const iqDialog = await iq.waitForSelector('.ss-style-confirm-overlay', { timeout: 15000 }).catch(() => null);
+  if (iqDialog) await iq.click('.ss-style-confirm-overlay [data-action="apply"]');
+  await iq.waitForTimeout(800);
+  const iqAfter = await sw.evaluate(async () => {
+    const s = (await chrome.storage.local.get(CONFIG.SETTINGS_KEY))[CONFIG.SETTINGS_KEY] || {};
+    return { presetId: s.inquiryTonePresetId, source: s.inquirySampleFlow?.source };
+  });
+  record('inquiry_pick_auto_confirms_then_saves', !!iqDialog && iqAfter.presetId === 'inquiry-learned' && iqAfter.source === 'seller-auto', iqAfter);
+  record('inquiry_pick_no_errors', iqErrors.length === 0, { iqErrors });
+
+  // 10) 상품문의 · 답변 부족 → 안내, 저장 없음
+  await seed(sw, inquirySeed);
+  await installStubs(sw, 'few');
+  await iq.reload();
+  await iq.waitForTimeout(1000);
+  await iq.evaluate(() => document.querySelector('.ux-guide-toast')?.remove());
+  await iq.click('#autoCreateBtn');
+  await iq.waitForFunction(() => !document.getElementById('autoCreateBtn').disabled, null, { timeout: 15000 }).catch(() => {});
+  const iqFew = await iq.evaluate(() => ({
+    text: document.getElementById('banner').textContent,
+    cls: document.getElementById('banner').className,
+  }));
+  record('inquiry_pick_few_answers_warns', /warn/.test(iqFew.cls) && /1개만 찾았어요/.test(iqFew.text), iqFew);
 } catch (err) {
   record('script_error', false, { error: String(err?.stack || err) });
 } finally {
