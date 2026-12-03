@@ -2561,7 +2561,7 @@ async function syncAccountUi(options = {}) {
       await renderAccountUi();
       if (els.accountStatus) {
         els.accountStatus.textContent =
-          '서버 세션이 만료되었습니다. 다시 로그인해 주세요. (재배포 후 흔히 발생합니다)';
+          '로그인이 풀렸습니다. 다시 로그인해 주세요.';
       }
       return;
     }
@@ -2600,7 +2600,7 @@ async function initAccountUi() {
     els.kakaoLoginBtn.hidden = !kakaoLoginEnabled;
   }
   if (els.accountStatus && !kakaoLoginEnabled) {
-    els.accountStatus.textContent = '카카오 로그인을 잠시 사용할 수 없습니다. 이메일 로그인을 이용해 주세요.';
+    els.accountStatus.textContent = '카카오 로그인을 잠시 사용할 수 없습니다. 잠시 뒤 다시 열어 주세요.';
   }
 
   await refreshEmailAuthAvailability();
@@ -2613,24 +2613,18 @@ function updateApiBaseHint() {
   if (!el) return;
   const base = String(CONFIG.API_BASE_URL || '').replace(/\/$/, '');
   const local = CONFIG.__LOCAL_API_OVERRIDE__ === true || /127\.0\.0\.1|localhost/.test(base);
-  el.textContent = local
-    ? `API: ${base} (로컬 오버레이)`
-    : `API: ${base || '(미설정)'}`;
+  // 서버 주소는 개발용(로컬 서버)일 때만 보여 준다. 고객 화면에는 숨김.
+  el.hidden = !local;
+  el.textContent = local ? `API: ${base} (로컬 오버레이)` : '';
 }
 
 async function refreshEmailAuthAvailability() {
   const box = document.getElementById('emailAuthBox');
   if (!box) return;
-  let registrationOpen = false;
-  let localApi = CONFIG.__LOCAL_API_OVERRIDE__ === true;
-  try {
-    const health = await fetchServerHealth();
-    registrationOpen = health?.registrationOpen === true;
-    const base = String(CONFIG.API_BASE_URL || '');
-    localApi = localApi || /127\.0\.0\.1|localhost/.test(base);
-  } catch (_) {}
-  // 로컬 API이거나 가입이 열린 서버에서만 이메일 로그인 UI 표시
-  box.hidden = !(localApi || registrationOpen);
+  // 이메일 가입·로그인은 고객에게 보이지 않는다(카카오·네이버만). 로컬 개발 서버에서만 표시.
+  const base = String(CONFIG.API_BASE_URL || '');
+  const localApi = CONFIG.__LOCAL_API_OVERRIDE__ === true || /127\.0\.0\.1|localhost/.test(base);
+  box.hidden = !localApi;
 }
 
 async function onEmailAuth(mode) {
@@ -2834,7 +2828,7 @@ async function onConfirmCancelSubscription() {
 
 async function onKakaoLogin() {
   if (els.kakaoLoginBtn) els.kakaoLoginBtn.disabled = true;
-  if (els.accountStatus) els.accountStatus.textContent = '카카오 로그인 창을 여는 중… (창이 닫히면 [계정]을 다시 확인하세요)';
+  if (els.accountStatus) els.accountStatus.textContent = '카카오 로그인 창을 열었어요. 새 창에서 로그인을 마쳐 주세요.';
 
   try {
     await loginWithKakao();
@@ -2850,7 +2844,7 @@ async function onKakaoLogin() {
 
 async function onNaverLogin() {
   if (els.naverLoginBtn) els.naverLoginBtn.disabled = true;
-  if (els.accountStatus) els.accountStatus.textContent = '네이버 로그인 창을 여는 중… (창이 닫히면 [계정]을 다시 확인하세요)';
+  if (els.accountStatus) els.accountStatus.textContent = '네이버 로그인 창을 열었어요. 새 창에서 로그인을 마쳐 주세요.';
 
   try {
     await loginWithNaver();

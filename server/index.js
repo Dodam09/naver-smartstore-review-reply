@@ -14,6 +14,12 @@ import {
   registerUser,
 } from './auth.js';
 import {
+  checkLoginAllowed,
+  checkRegisterAllowed,
+  recordLoginFailure,
+  recordLoginSuccess,
+} from './login-limit.js';
+import {
   confirmBillingAuthCheckout,
   confirmCardUpdate,
   confirmCheckout,
@@ -341,6 +347,12 @@ app.post('/api/auth/register', (req, res) => {
     return;
   }
 
+  const regGate = checkRegisterAllowed(req);
+  if (!regGate.ok) {
+    res.status(429).json({ ok: false, error: regGate.error });
+    return;
+  }
+
   try {
     const user = registerUser({
       email: req.body?.email,
@@ -354,13 +366,21 @@ app.post('/api/auth/register', (req, res) => {
 });
 
 app.post('/api/auth/login', (req, res) => {
+  const email = req.body?.email;
+  const gate = checkLoginAllowed(req, email);
+  if (!gate.ok) {
+    res.status(429).json({ ok: false, error: gate.error });
+    return;
+  }
   try {
     const result = loginUser({
-      email: req.body?.email,
+      email,
       password: req.body?.password,
     });
+    recordLoginSuccess(email);
     res.json({ ok: true, ...result });
   } catch (err) {
+    recordLoginFailure(email);
     res.status(401).json({ ok: false, error: err.message || String(err) });
   }
 });

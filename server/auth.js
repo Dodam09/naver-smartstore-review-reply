@@ -19,6 +19,7 @@ import { getUsageSummary } from './usage.js';
 
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 30);
 const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_LENGTH = 128;
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
@@ -84,6 +85,9 @@ export function registerUser({ email, password, planId = DEFAULT_PLAN_ID }) {
   if (plainPassword.length < PASSWORD_MIN_LENGTH) {
     throw new Error(`비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상이어야 합니다.`);
   }
+  if (plainPassword.length > PASSWORD_MAX_LENGTH) {
+    throw new Error(`비밀번호는 ${PASSWORD_MAX_LENGTH}자 이하로 정해 주세요.`);
+  }
   if (findUserByEmail(normalizedEmail)) {
     throw new Error('이미 가입된 이메일입니다.');
   }
@@ -101,7 +105,7 @@ export function loginUser({ email, password }) {
     const provider = user.auth_provider === 'naver' ? '네이버' : '카카오';
     throw new Error(`${provider} 로그인으로 접속해 주세요.`);
   }
-  if (!verifyPassword(password, user.password_hash)) {
+  if (String(password || '').length > PASSWORD_MAX_LENGTH || !verifyPassword(password, user.password_hash)) {
     throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.');
   }
 
