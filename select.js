@@ -298,7 +298,10 @@ function renderReview() {
       <div class="rc-reply">
         <div class="reply-label">판매자 답글${needsCareful(item) ? '<span class="badge careful">꼼꼼히 확인</span>' : ''}</div>
         <textarea class="reply-input" data-id="${escapeHtml(item.id)}" maxlength="1000" ${isSubmitted ? 'disabled' : ''}>${escapeHtml(item.reply || '')}</textarea>
-        <div class="char-count">${(item.reply || '').length} / 1000</div>
+        <div class="reply-foot">
+          <button type="button" class="regen-btn" data-id="${escapeHtml(item.id)}" ${isSubmitted ? 'disabled' : ''}>다시 만들기</button>
+          <span class="char-count">${(item.reply || '').length} / 1000</span>
+        </div>
       </div>
     </article>`;
     })
@@ -313,8 +316,77 @@ function renderReview() {
     });
   });
 
+  els.reviewList.querySelectorAll('.regen-btn').forEach((btn) => {
+    btn.addEventListener('click', () => onRegenerateReviewItem(btn.dataset.id, btn));
+  });
+
   updateReviewStats();
   updateReviewBanner();
+}
+
+/* ---------- 리뷰 답글 한 건 다시 만들기 ---------- */
+async function onRegenerateReviewItem(id, buttonEl) {
+  const targetId = String(id || '');
+  const item = draftItems.find((row) => String(row.id) === targetId);
+  if (!item) {
+    showBanner('해당 초안을 찾을 수 없습니다.', 'warn');
+    return;
+  }
+  if (isAnswered(targetId)) return;
+
+  const settingsData = await storageGet(CONFIG.SETTINGS_KEY);
+  const settings = settingsData[CONFIG.SETTINGS_KEY] || {};
+  const apiKey = settings.apiKey || '';
+  if (!(await hasAiCredentialsAsync(apiKey))) {
+    showBanner('AI 연결이 필요해요. [계정]에서 로그인하거나 API 키를 넣어 주세요.', 'warn');
+    return;
+  }
+
+  const setBusy = (busy) => {
+    if (!buttonEl) return;
+    buttonEl.disabled = busy;
+    buttonEl.textContent = busy ? '다시 만드는 중…' : '다시 만들기';
+  };
+  setBusy(true);
+  showBanner(`#${targetId} 답글을 다시 만드는 중…`, 'info');
+
+  chrome.runtime.sendMessage(
+    {
+      type: 'REGENERATE_REVIEW_DRAFT',
+      payload: {
+        id: targetId,
+        apiKey,
+        systemPrompt: settings.systemPrompt || '',
+        model: CONFIG.GEMINI_MODEL,
+      },
+    },
+    async (response) => {
+      if (chrome.runtime.lastError || !response?.ok) {
+        setBusy(false);
+        showBanner(
+          response?.error || chrome.runtime.lastError?.message || '다시 만들지 못했어요.',
+          'warn'
+        );
+        return;
+      }
+      // 다른 카드에서 고치던 내용은 지키고, 이 카드만 새 답글로 바꾼다.
+      draftItems = collectItemsFromUi().map((row) =>
+        String(row.id) === targetId ? { ...row, reply: response.reply } : row
+      );
+      applyEnabled = false;
+      await storageSet({
+        [CONFIG.DRAFT_KEY]: {
+          items: draftItems,
+          submittedIds: [...submittedIds],
+          updatedAt: stampDraft(),
+        },
+        [CONFIG.APPLY_ENABLED_KEY]: false,
+      });
+      renderReview();
+      if (response.usage) replyUsageCache = response.usage;
+      showBanner(`#${targetId} 답글을 다시 만들었어요.`, 'info');
+    }
+  );
 }
 
 function resolveLookupDays() {

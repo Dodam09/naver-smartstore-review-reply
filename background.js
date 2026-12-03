@@ -361,6 +361,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'REGENERATE_REVIEW_DRAFT') {
+    regenerateReviewDraftItem(message.payload || {})
+      .then((result) => sendResponse({ ok: true, ...result }))
+      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
+    return true;
+  }
+
   if (message.type === 'REGENERATE_INQUIRY_DRAFT') {
     regenerateInquiryDraftItem(message.payload || {})
       .then((result) => sendResponse({ ok: true, ...result }))
@@ -1157,6 +1164,48 @@ function pickInquiryKnowledgeMeta(serverMeta) {
         : [],
     confirmationId: serverMeta.confirmation?.id || serverMeta.confirmationId || null,
   };
+}
+
+// 리뷰 답글 한 건 다시 만들기 — 같은 리뷰로 /api/generate-reply 를 한 번 더 부른다(사용량 1건).
+async function regenerateReviewDraftItem(payload = {}) {
+  if (isRunning) throw new Error('답글을 만드는 중이에요. 끝난 뒤 다시 눌러 주세요.');
+  const id = String(payload.id || '').trim();
+  if (!id) throw new Error('리뷰 번호가 없습니다.');
+
+  const data = await storageGet([CONFIG.DRAFT_KEY, CONFIG.SETTINGS_KEY]);
+  const items = Array.isArray(data[CONFIG.DRAFT_KEY]?.items) ? data[CONFIG.DRAFT_KEY].items : [];
+  const current = items.find((item) => String(item.id) === id);
+  if (!current) throw new Error('해당 리뷰 초안을 찾을 수 없습니다.');
+
+  const settings = data[CONFIG.SETTINGS_KEY] || {};
+  const apiKey = payload.apiKey || settings.apiKey || '';
+  await ensureAiCredentials(apiKey);
+
+  const systemPrompt = String(payload.systemPrompt || settings.systemPrompt || '').trim();
+  if (!systemPrompt || isLegacyBuiltinPrompt(systemPrompt)) {
+    throw new Error(
+      '답글 지침이 없습니다. 사이드 패널에서 기존 답글로 말투를 만든 뒤 다시 시도해 주세요.'
+    );
+  }
+
+  const row = {
+    id: current.id,
+    content: current.reviewContent || '',
+    product: current.product || '',
+    rating: current.rating || '',
+    reviewType: current.reviewType || '',
+    writer: current.writer || '',
+    option: current.option || '',
+  };
+  if (!String(row.content || '').trim()) throw new Error('리뷰 내용이 없습니다.');
+
+  const check = await ensureReplyGenerationAllowed(1);
+  if (!check.ok) throw new Error(check.message);
+
+  const reply = await generateReply(apiKey, systemPrompt, row, payload.model || CONFIG.GEMINI_MODEL, null);
+  if (!String(reply || '').trim()) throw new Error('답글을 만들지 못했어요. 다시 눌러 주세요.');
+  const session = await loadAuthSession().catch(() => null);
+  return { reply, usage: session?.usage || null };
 }
 
 async function regenerateInquiryDraftItem(payload = {}) {
