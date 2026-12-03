@@ -1244,7 +1244,7 @@ function switchTab(name) {
 }
 
 function openStylePickPage() {
-  chrome.tabs.create({ url: chrome.runtime.getURL('style-pick.html') });
+  openOrFocusExtensionTab('style-pick.html');
 }
 
 function isStyleConfigured(settings, channel) {
@@ -1635,7 +1635,7 @@ async function consumeUxFlags() {
 }
 
 function openInquiryStylePickPage() {
-  chrome.tabs.create({ url: chrome.runtime.getURL('inquiry-style-pick.html') });
+  openOrFocusExtensionTab('inquiry-style-pick.html');
 }
 
 function openInquiryWorkPage() {
@@ -2241,7 +2241,23 @@ function openSellerCenter(channel) {
     channel === 'inquiry'
       ? 'https://sell.smartstore.naver.com/#/comment'
       : 'https://sell.smartstore.naver.com/#/review/search';
-  chrome.tabs.create({ url });
+  // 이미 열린 판매자센터 탭이 있으면 그 탭을 다시 쓴다(누를 때마다 새 탭 방지).
+  chrome.tabs.query({ url: 'https://sell.smartstore.naver.com/*' }, (tabs) => {
+    if (chrome.runtime.lastError) {
+      chrome.tabs.create({ url });
+      return;
+    }
+    const needle = channel === 'inquiry' ? /comment|inquiry/i : /review/i;
+    const match = (tabs || []).find((t) => needle.test(t.url || '')) || (tabs || [])[0];
+    if (match?.id) {
+      const patch = { active: true };
+      if (!needle.test(match.url || '')) patch.url = url;
+      chrome.tabs.update(match.id, patch);
+      if (match.windowId != null) chrome.windows.update(match.windowId, { focused: true });
+      return;
+    }
+    chrome.tabs.create({ url });
+  });
 }
 
 
