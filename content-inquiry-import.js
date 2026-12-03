@@ -163,9 +163,11 @@
   async function fetchAnsweredInquiryCatalog(options) {
     // 최대 2년. 1년씩 나눠 최근부터 거슬러 올라가고, 충분히 모이면 멈춘다
     const maxDays = clampLookupDays(options.days, { min: 0, max: 730, fallback: 7 });
-    const maxItems = Math.max(10, Math.min(120, Number(options.maxItems) || 60));
     const enoughAnswers = Math.max(0, Number(options.enoughAnswers) || 0);
-    const target = enoughAnswers > 0 ? Math.min(maxItems, enoughAnswers * 2) : maxItems;
+    // 자동 지침(enoughAnswers)은 쓸 수 있는 답변이 최소 그 개수만큼 모일 때까지 더 찾는다
+    const maxItems =
+      enoughAnswers > 0 ? 600 : Math.max(10, Math.min(120, Number(options.maxItems) || 60));
+    const target = maxItems;
     const listBaseUrl = await resolveInquiryListUrl();
     const catalog = [];
     const seenIds = new Set();
@@ -190,12 +192,33 @@
 
     reportProgress('list', 0, 20, '문의 목록 검색 중...');
 
+    // 말투에 쓸 수 있는 답변 수: 8자 이상, 앞부분이 겹치면 하나로 센다(background와 같은 규칙)
+    const usableAnswerCount = () => {
+      const seen = new Set();
+      for (const entry of catalog) {
+        const answer = String(entry.answer || '').trim();
+        if (!entry.hasAnswer || answer.length < 8) continue;
+        seen.add(answer.slice(0, 80));
+      }
+      return seen.size;
+    };
+    const isEnough = async () => {
+      if (catalog.length >= target) return true;
+      if (enoughAnswers <= 0) return false;
+      if (usableAnswerCount() >= enoughAnswers) return true;
+      if (catalog.length >= enoughAnswers) {
+        await enrichCatalogAnswers(catalog, listBaseUrl, reportProgress);
+        return usableAnswerCount() >= enoughAnswers;
+      }
+      return false;
+    };
+
     for (const win of windows) {
-    if (catalog.length >= target) break;
+    if (await isEnough()) break;
     page = 0;
     hasMore = true;
     searchedDays = win.startDaysAgo;
-    while (hasMore && catalog.length < target && page < 20) {
+    while (hasMore && page < 20 && !(await isEnough())) {
       const { startDate, endDate } = buildWindowRange(win);
       const url = buildListUrl(listBaseUrl, {
         page,
@@ -297,7 +320,7 @@
   }
 
   async function enrichCatalogAnswers(catalog, listBaseUrl, reportProgress) {
-    const pending = catalog.filter((entry) => !entry.hasAnswer);
+    const pending = catalog.filter((entry) => !entry.hasAnswer && !entry.answerTried);
     if (!pending.length) return;
 
     const origin = getOriginFromListUrl(listBaseUrl);
@@ -312,6 +335,7 @@
       while (cursor < pending.length) {
         const entry = pending[cursor];
         cursor += 1;
+        entry.answerTried = true;
         const done = cursor;
         const answer = await fetchSellerReplyForComment(origin, entry.id);
         if (typeof reportProgress === 'function') {

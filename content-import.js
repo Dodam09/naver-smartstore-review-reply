@@ -255,10 +255,10 @@
     const maxDays = clampCatalogDays(options.days, 180);
     const maxSamples = Math.max(2, Math.min(20, Number(options.maxSamples) || 15));
     const result = await fetchRepliedReviewPages(maxDays, {
-      maxItems: maxSamples * 3,
-      maxPagesPerWindow: maxPagesForRepliedSearch(maxDays),
-      // 최근 3개월부터 거슬러 올라가다 말투에 쓸 답글이 충분히 모이면 바로 멈춘다
-      enoughWithBody: maxSamples,
+      // 최근 3개월부터 거슬러 올라가며, 겹치지 않는 답글이 최소 maxSamples개 모일 때까지 찾는다
+      maxItems: 600,
+      maxPagesPerWindow: 20,
+      enoughUnique: maxSamples,
     });
 
     const samples = result.catalog.filter((item) => item.hasBody).map((item) => item.comment);
@@ -306,6 +306,7 @@
     const maxItems = Math.max(2, Number(options.maxItems) || 80);
     const maxPagesPerWindow = Math.max(1, Number(options.maxPagesPerWindow) || 3);
     const enoughWithBody = Math.max(0, Number(options.enoughWithBody) || 0);
+    const enoughUnique = Math.max(0, Number(options.enoughUnique) || 0);
     const searchUrl = await resolveSearchUrl();
     const catalog = [];
     const seenIds = new Set();
@@ -313,18 +314,33 @@
     let windowsScanned = 0;
     let searchedDays = 0;
     const windows = buildLookbackWindows(maxLookbackDays);
-    const isEnough = () =>
-      catalog.length >= maxItems ||
-      (enoughWithBody > 0 && catalog.filter((entry) => entry.hasBody).length >= enoughWithBody);
+    const usableCount = () =>
+      normalizeSampleList(catalog.filter((entry) => entry.hasBody).map((entry) => entry.comment))
+        .length;
+    const isEnough = async () => {
+      if (catalog.length >= maxItems) return true;
+      if (enoughUnique > 0) {
+        if (usableCount() >= enoughUnique) return true;
+        // 목록에 본문이 없는 답글은 상세를 읽어 본 뒤 다시 센다(겹치는 답글은 하나로 센다)
+        if (catalog.length >= enoughUnique) {
+          await enrichCatalogComments(catalog, searchUrl);
+          return usableCount() >= enoughUnique;
+        }
+        return false;
+      }
+      return (
+        enoughWithBody > 0 && catalog.filter((entry) => entry.hasBody).length >= enoughWithBody
+      );
+    };
 
     for (const window of windows) {
-      if (isEnough()) break;
+      if (await isEnough()) break;
 
       let page = 0;
       let hasMore = true;
       let windowHadResults = false;
 
-      while (hasMore && !isEnough() && page < maxPagesPerWindow) {
+      while (hasMore && page < maxPagesPerWindow && !(await isEnough())) {
         const payload = buildSearchPayload(page, window, { onlyReplied: true });
         let json;
 
@@ -373,7 +389,7 @@
       windowsScanned += 1;
       searchedDays = window.startDaysAgo;
 
-      if (windowHadResults && isEnough()) break;
+      if (windowHadResults && (await isEnough())) break;
     }
 
     await enrichCatalogComments(catalog, searchUrl);
@@ -391,7 +407,8 @@
   const DETAIL_FETCH_CONCURRENCY = 8;
 
   async function enrichCatalogComments(catalog, searchUrl) {
-    const pending = catalog.filter((entry) => !entry.hasBody);
+    // 이미 한 번 읽어 본 항목은 다시 읽지 않는다(여러 번 불려도 같은 요청 반복 방지)
+    const pending = catalog.filter((entry) => !entry.hasBody && !entry.detailTried);
     if (!pending.length) return;
 
     let cursor = 0;
@@ -400,6 +417,7 @@
       while (cursor < pending.length) {
         const entry = pending[cursor];
         cursor += 1;
+        entry.detailTried = true;
 
         const detail = await fetchReviewDetailItem(entry.id, searchUrl);
         if (!detail) continue;
