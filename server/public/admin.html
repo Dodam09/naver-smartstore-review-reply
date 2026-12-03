@@ -320,6 +320,23 @@
           </div>
         </div>
 
+        <div class="card" id="todayCard" style="margin-bottom:16px;">
+          <div class="card-head">
+            <h2 id="todayTitle">오늘 설치 · 삭제</h2>
+            <span class="hint">한국 시간 오늘 0시부터 · 삭제는 이번 확장 업데이트가 깔린 사람부터 잡힙니다</span>
+          </div>
+          <div class="grid-2">
+            <div>
+              <div class="kpi-label">오늘 설치 <b class="num" id="todayInstallN">-</b>명</div>
+              <div class="table-wrap" id="todayInstalls"></div>
+            </div>
+            <div>
+              <div class="kpi-label">오늘 삭제 <b class="num" id="todayUninstallN">-</b>명</div>
+              <div class="table-wrap" id="todayUninstalls"></div>
+            </div>
+          </div>
+        </div>
+
         <div class="kpis" id="kpis"></div>
         <div class="alert hidden" id="worstAlert"></div>
 
@@ -727,10 +744,31 @@
       renderPeople();
     }
 
+    function todayTable(rows, emptyText) {
+      if (!rows.length) return `<p class="muted" style="font-size:13px;margin:8px 0;">${emptyText}</p>`;
+      return `<table><thead><tr><th>설치 ID</th><th>로그인</th><th>버전</th><th>시각</th></tr></thead><tbody>${rows.map((r) => `
+        <tr>
+          <td class="num" title="${escapeHtml(r.installId)}">${escapeHtml(r.installShort)}</td>
+          <td>${r.loggedIn ? `✅ ${escapeHtml(r.email || r.displayName || '로그인함')}` : '<span class="muted">안 함</span>'}</td>
+          <td class="num">${escapeHtml(r.version || '-')}</td>
+          <td class="num">${escapeHtml(formatKst(r.at).slice(11))}</td>
+        </tr>`).join('')}</tbody></table>`;
+    }
+
+    async function loadToday() {
+      const t = await adminApi('/api/admin/today');
+      $('todayTitle').textContent = `오늘 설치 · 삭제 (${t.day})`;
+      $('todayInstallN').textContent = t.installs.length;
+      $('todayUninstallN').textContent = t.uninstalls.length;
+      $('todayInstalls').innerHTML = todayTable(t.installs, '오늘 설치한 사람이 없습니다.');
+      $('todayUninstalls').innerHTML = todayTable(t.uninstalls, '오늘 삭제한 사람이 없습니다.');
+    }
+
     async function loadJourney() {
       const panel = document.querySelector('[data-admin-panel="journey"]');
       panel.classList.add('loading');
       try {
+        loadToday().catch((err) => showToast(err.message, true));
         journey = await adminApi(`/api/admin/journey?days=${journeyDays}`);
         renderJourney();
       } finally {

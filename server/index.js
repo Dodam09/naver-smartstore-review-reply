@@ -35,8 +35,8 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
-import { recordAnalyticsEvent } from './analytics.js';
-import { buildJourneyReport } from './journey.js';
+import { recordAnalyticsEvent, recordUninstall } from './analytics.js';
+import { buildJourneyReport, buildTodayInstalls } from './journey.js';
 import {
   adminActivateSubscription,
   adminCancelSubscription,
@@ -898,6 +898,30 @@ app.post('/api/analytics/event', (req, res) => {
     res.json({ ok: true, ...result });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+// 크롬이 확장을 삭제할 때 이 주소를 연다 (setUninstallURL) → 익명 설치 ID로 '삭제' 기록
+app.get('/api/analytics/uninstall', (req, res) => {
+  try {
+    recordUninstall({ installId: req.query?.i, extensionVersion: req.query?.v || null });
+  } catch (err) {
+    console.warn('uninstall record failed:', err.message || err);
+  }
+  res
+    .type('html')
+    .send(
+      '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>삭제 완료</title></head>' +
+        '<body style="font-family:sans-serif;max-width:480px;margin:80px auto;padding:0 20px;text-align:center;color:#222">' +
+        '<h2>스마트스토어 AI 자동답글이 삭제되었습니다</h2><p>그동안 써 주셔서 감사합니다.</p></body></html>'
+    );
+});
+
+app.get('/api/admin/today', requireAdmin, (_req, res) => {
+  try {
+    res.json({ ok: true, ...buildTodayInstalls() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
   }
 });
 

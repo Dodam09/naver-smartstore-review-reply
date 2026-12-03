@@ -1,5 +1,6 @@
 import {
   getAnalyticsFunnel,
+  getDb,
   insertAnalyticsEvent,
   linkAnalyticsInstallUser,
   upsertAnalyticsInstall,
@@ -44,6 +45,28 @@ export function recordAnalyticsEvent({ installId, event, userId = null, extensio
   });
 
   return { installId: install.install_id, event: ev };
+}
+
+/**
+ * 크롬이 확장을 삭제할 때 여는 주소로 들어온 '삭제' 기록.
+ * 아는 설치 ID만 남기고(엉뚱한 ID로 줄이 늘지 않게), 같은 설치는 한 번만 남긴다.
+ */
+export function recordUninstall({ installId, extensionVersion = null }) {
+  const id = String(installId || '').trim().slice(0, 128);
+  if (!id) return { recorded: false };
+  const db = getDb();
+  const install = db.prepare('SELECT install_id, user_id FROM analytics_installs WHERE install_id = ?').get(id);
+  if (!install) return { recorded: false };
+  const already = db
+    .prepare(`SELECT 1 FROM analytics_events WHERE install_id = ? AND event = 'uninstall' LIMIT 1`)
+    .get(id);
+  if (already) return { recorded: false };
+  const ver = extensionVersion ? String(extensionVersion).slice(0, 32) : null;
+  insertAnalyticsEvent(id, 'uninstall', {
+    userId: install.user_id || null,
+    meta: ver ? { version: ver } : null,
+  });
+  return { recorded: true };
 }
 
 export function getFunnelSummary() {

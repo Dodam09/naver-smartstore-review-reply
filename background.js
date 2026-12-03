@@ -28,6 +28,7 @@ function enableSidePanelOnActionClick() {
 }
 
 enableSidePanelOnActionClick();
+registerUninstallUrl();
 chrome.runtime.onInstalled.addListener(async (details) => {
   enableSidePanelOnActionClick();
   if (details.reason === 'install') {
@@ -35,6 +36,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }).catch(() => {});
     await trackAnalyticsEvent('install', { reason: 'install' });
   }
+  registerUninstallUrl();
 });
 
 chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {

@@ -69,6 +69,7 @@ const EVENT_LABEL = {
   signup: '가입',
   first_reply: '첫 답글 (서버 기록)',
   paid: '결제',
+  uninstall: '확장 삭제',
 };
 
 const PROVIDER_LABEL = { kakao: '카카오', google: '구글', naver: '네이버', email: '이메일' };
@@ -379,4 +380,57 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
     daily: [...daily.values()],
     people: rows,
   };
+}
+
+/** 한국 시간 '오늘' 0시~내일 0시를 SQLite UTC 문자열로 */
+export function kstTodayRange(now = Date.now()) {
+  const day = kstDay(now);
+  const startMs = Date.parse(`${day}T00:00:00+09:00`);
+  const toSql = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+  return { day, start: toSql(startMs), end: toSql(startMs + 86400000) };
+}
+
+/**
+ * 오늘(한국 시간) 설치한 사람 · 확장을 삭제한 사람
+ * - 설치: 'install' 이벤트, 또는 오늘 처음 본 설치 ID(옛 버전은 install 이벤트가 없음)
+ * - 삭제: 'uninstall' 이벤트 (크롬이 삭제할 때 여는 주소로 기록)
+ */
+export function buildTodayInstalls({ now = Date.now() } = {}) {
+  const db = getDb();
+  const { day, start, end } = kstTodayRange(now);
+  const rowsFor = (sql) =>
+    db
+      .prepare(sql)
+      .all(start, end)
+      .map((r) => ({
+        installId: r.install_id,
+        installShort: String(r.install_id || '').slice(0, 8),
+        loggedIn: !!r.user_id,
+        email: r.email || null,
+        displayName: r.display_name || null,
+        version: r.extension_version || null,
+        at: r.at,
+      }));
+
+  const installs = rowsFor(
+    `SELECT i.install_id, i.user_id, i.extension_version, u.email, u.display_name,
+            COALESCE(
+              (SELECT MIN(e.created_at) FROM analytics_events e WHERE e.install_id = i.install_id AND e.event = 'install'),
+              i.first_seen_at
+            ) AS at
+     FROM analytics_installs i
+     LEFT JOIN users u ON u.id = i.user_id
+     WHERE at >= ? AND at < ?
+     ORDER BY at DESC`
+  );
+  const uninstalls = rowsFor(
+    `SELECT i.install_id, i.user_id, i.extension_version, u.email, u.display_name, MAX(e.created_at) AS at
+     FROM analytics_events e
+     JOIN analytics_installs i ON i.install_id = e.install_id
+     LEFT JOIN users u ON u.id = i.user_id
+     WHERE e.event = 'uninstall' AND e.created_at >= ? AND e.created_at < ?
+     GROUP BY i.install_id
+     ORDER BY at DESC`
+  );
+  return { day, installs, uninstalls };
 }
