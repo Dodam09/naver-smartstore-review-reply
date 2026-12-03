@@ -17,6 +17,7 @@ process.env.RENEWAL_ENABLED = 'false';
 process.env.NAVER_CLIENT_ID = 'test-naver-client';
 process.env.NAVER_CLIENT_SECRET = 'test-naver-secret';
 process.env.NAVER_REDIRECT_URI = 'https://app.example.test/api/auth/naver/callback';
+process.env.NAVER_LOGIN_PUBLIC = 'true';
 
 const { app } = await import('../index.js');
 const { setNaverFetchForTests, createNaverOAuthState } = await import('../naver.js');
@@ -228,4 +229,16 @@ test('네이버 설정이 없으면 로그인 시작은 503이고 /health도 꺼
   assert.equal(res.data.ok, false);
   const health = await request('/health');
   assert.equal(health.data.naverLoginEnabled, false);
+});
+
+test('NAVER_LOGIN_PUBLIC이 꺼져 있으면 버튼은 숨기고(health false) 로그인 주소는 살아 있다', async (t) => {
+  const saved = process.env.NAVER_LOGIN_PUBLIC;
+  t.after(() => {
+    process.env.NAVER_LOGIN_PUBLIC = saved;
+  });
+  delete process.env.NAVER_LOGIN_PUBLIC;
+  const health = await request('/health');
+  assert.equal(health.data.naverLoginEnabled, false);
+  const res = await request('/api/auth/naver/login?source=extension');
+  assert.equal(res.status, 302);
 });

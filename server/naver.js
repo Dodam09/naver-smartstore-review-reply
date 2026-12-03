@@ -36,6 +36,14 @@ export function isNaverConfigured() {
   return !!(clientId() && clientSecret());
 }
 
+/**
+ * 확장에 [네이버로 시작] 버튼을 보여줄지. 네이버 검수 통과 전에는 꺼 둔다.
+ * NAVER_LOGIN_PUBLIC=true 일 때만 /health 의 naverLoginEnabled 가 켜진다.
+ */
+export function isNaverLoginPublic() {
+  return String(process.env.NAVER_LOGIN_PUBLIC || '').trim().toLowerCase() === 'true';
+}
+
 export function getNaverRedirectUri() {
   const explicit = String(process.env.NAVER_REDIRECT_URI || '').trim().replace(/\/$/, '');
   if (explicit) return explicit;

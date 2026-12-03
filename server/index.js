@@ -148,6 +148,7 @@ import {
   fetchNaverUser,
   getNaverRedirectUri,
   isNaverConfigured,
+  isNaverLoginPublic,
 } from './naver.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -324,7 +325,7 @@ app.get('/health', (_req, res) => {
     authEnabled: true,
     registrationOpen: ALLOW_REGISTRATION,
     kakaoLoginEnabled: isKakaoConfigured(),
-    naverLoginEnabled: isNaverConfigured(),
+    naverLoginEnabled: isNaverConfigured() && isNaverLoginPublic(),
     adminConfigured: !!ADMIN_SECRET,
     billing: getBillingConfig(),
     requireSubscription: REQUIRE_SUBSCRIPTION,
@@ -465,6 +466,7 @@ app.get('/api/auth/naver/config', (_req, res) => {
   res.json({
     ok: true,
     enabled: isNaverConfigured(),
+    public: isNaverLoginPublic(),
     redirectUri: isNaverConfigured() ? getNaverRedirectUri() : null,
   });
 });
