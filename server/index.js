@@ -30,6 +30,7 @@ import {
   refundBillingOrder,
 } from './billing.js';
 import { recordAnalyticsEvent } from './analytics.js';
+import { buildJourneyReport } from './journey.js';
 import {
   adminActivateSubscription,
   adminCancelSubscription,
@@ -883,6 +884,16 @@ app.post('/api/analytics/event', (req, res) => {
 app.get('/api/admin/users', requireAdmin, (_req, res) => {
   try {
     res.json({ ok: true, ...getAdminDashboard() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.get('/api/admin/journey', requireAdmin, (req, res) => {
+  try {
+    const raw = Number(req.query?.days);
+    const days = Number.isFinite(raw) && raw > 0 ? Math.min(3650, Math.floor(raw)) : raw === 0 ? 0 : 30;
+    res.json({ ok: true, ...buildJourneyReport({ days }) });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }
