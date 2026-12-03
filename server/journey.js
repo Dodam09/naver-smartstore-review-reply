@@ -38,6 +38,8 @@ const EVENT_STAGE = {
   auto_tone_success: 'fetch',
   auto_tone_fail: 'fetch',
   generate_success: 'generate',
+  welcome_view: 'install',
+  welcome_start: 'install',
 };
 
 /** 멈춘 단계별로 '다음에 못 한 일' */
@@ -62,6 +64,8 @@ const EVENT_LABEL = {
   auto_tone_success: '자동 말투 성공',
   auto_tone_fail: '자동 말투 실패',
   generate_success: '답글 생성',
+  welcome_view: '환영 페이지 봄',
+  welcome_start: '환영 페이지 시작 누름',
   signup: '가입',
   first_reply: '첫 답글 (서버 기록)',
   paid: '결제',
@@ -172,6 +176,8 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
         generated: 0,
         paidTotal: 0,
         autoTone: null,
+        welcomeViewed: false,
+        welcomeStarted: false,
       };
       people.set(key, p);
     }
@@ -210,6 +216,8 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
       p.fetchFails += 1;
       p.lastFail = { stage: 'fetch', reason: meta?.error || '', ms };
     }
+    if (ev.event === 'welcome_view') p.welcomeViewed = true;
+    if (ev.event === 'welcome_start') p.welcomeStarted = true;
     if (ev.event === 'auto_tone_success') p.autoTone = 'ok';
     if (ev.event === 'auto_tone_fail' && p.autoTone !== 'ok') p.autoTone = 'fail';
     p.timeline.push({
@@ -361,6 +369,11 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
     stages: JOURNEY_STAGES,
     funnel,
     worst,
+    welcome: {
+      viewed: list.filter((p) => p.welcomeViewed).length,
+      started: list.filter((p) => p.welcomeStarted).length,
+      openedAfterView: list.filter((p) => p.welcomeViewed && p.stageIdx >= STAGE_INDEX.open).length,
+    },
     providers: Object.values(providers).sort((a, b) => b.tried - a.tried),
     reasons: { login: topReasons(loginReasons), fetch: topReasons(fetchReasons) },
     daily: [...daily.values()],

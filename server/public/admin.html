@@ -329,6 +329,7 @@
             <span class="hint">처음 온 날 기준 · 같은 계정은 한 명 · 단계를 누르면 그 단계에서 멈춘 사람만 봅니다</span>
           </div>
           <div class="funnel" id="funnel"></div>
+          <div class="status hidden" id="welcomeLine" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;"></div>
         </div>
 
         <div class="grid-2">
@@ -583,6 +584,14 @@
       });
     }
 
+    function renderWelcome() {
+      const el = $('welcomeLine');
+      const w = journey.welcome || {};
+      if (!w.viewed) { el.classList.add('hidden'); return; }
+      el.classList.remove('hidden');
+      el.innerHTML = `설치 직후 환영 페이지를 본 사람 <b>${w.viewed}</b>명 · 시작 버튼 누름 <b>${w.started}</b>명(${pct(w.started / w.viewed)}) · 그 뒤 앱 열기까지 <b>${w.openedAfterView}</b>명(${pct(w.openedAfterView / w.viewed)})`;
+    }
+
     function renderProviders() {
       const rows = journey.providers || [];
       if (!rows.length) { $('providers').innerHTML = '<div class="empty">아직 로그인 시도가 없습니다.</div>'; return; }
@@ -710,6 +719,7 @@
       renderKpis();
       renderWorst();
       renderFunnel();
+      renderWelcome();
       renderProviders();
       renderReasons();
       renderTrend();

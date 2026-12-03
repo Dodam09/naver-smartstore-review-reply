@@ -31,6 +31,8 @@ enableSidePanelOnActionClick();
 chrome.runtime.onInstalled.addListener(async (details) => {
   enableSidePanelOnActionClick();
   if (details.reason === 'install') {
+    // 크롬은 새 아이콘을 퍼즐 메뉴에 숨긴다 → 설치하자마자 시작 안내를 연다
+    chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }).catch(() => {});
     await trackAnalyticsEvent('install', { reason: 'install' });
   }
 });

@@ -16,6 +16,8 @@ const ALLOWED_EVENTS = new Set([
   'generate_success',
   'auto_tone_success',
   'auto_tone_fail',
+  'welcome_view',
+  'welcome_start',
 ]);
 
 export function recordAnalyticsEvent({ installId, event, userId = null, extensionVersion = null, meta = null }) {

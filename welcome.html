@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>설치 완료 · 스마트스토어 AI 자동답글</title>
+  <link rel="icon" href="icons/icon-32.png" />
+  <link rel="stylesheet" href="lib/theme.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--ss-bg); color: var(--ss-ink); font-family: var(--ss-font); -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 64px 24px 80px; text-align: center; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+
+    .done {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; margin-top: 40px;
+      background: var(--ss-green-soft); color: var(--ss-green-strong); border: 1px solid var(--ss-green-line);
+      font-size: 14px; font-weight: 700;
+    }
+    .done svg { width: 15px; height: 15px; }
+    h1 { font-size: 38px; line-height: 1.3; letter-spacing: -0.03em; margin: 18px 0 12px; }
+    h1 em { font-style: normal; color: var(--ss-green); }
+    .lead { font-size: 18px; color: var(--ss-muted); margin: 0; line-height: 1.6; }
+
+    .btn {
+      border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .btn.primary {
+      margin-top: 36px; padding: 22px 44px; font-size: 21px; background: var(--ss-green); color: #fff;
+      box-shadow: 0 10px 24px rgba(3,199,90,0.32); transition: transform 0.12s, background 0.12s;
+    }
+    .btn.primary:hover { background: var(--ss-green-hover); transform: translateY(-1px); }
+    .btn.primary svg { width: 20px; height: 20px; }
+    .btn-help { margin-top: 12px; font-size: 14px; color: var(--ss-muted); }
+    .cta-note { margin-top: 10px; font-size: 14px; min-height: 20px; color: var(--ss-muted); }
+    .cta-note.err { color: var(--ss-danger); font-weight: 600; }
+
+    .reassure { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; margin-top: 28px; color: var(--ss-muted); font-size: 14px; }
+    .reassure span::before { content: '✓'; color: var(--ss-green); font-weight: 800; margin-right: 6px; }
+
+    /* 다음에 다시 열 때 */
+    .later { margin-top: 56px; background: var(--ss-surface); border: 1px solid var(--ss-line); border-radius: 20px; padding: 28px; text-align: left; }
+    .later h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.02em; }
+    .later > p { margin: 0 0 18px; color: var(--ss-muted); font-size: 15px; line-height: 1.6; }
+    .how { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .how-item { background: var(--ss-fill); border-radius: 14px; padding: 16px; }
+    .how-item .cap { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
+    .how-item .cap b { width: 24px; height: 24px; border-radius: 50%; background: var(--ss-ink); color: #fff; display: grid; place-items: center; font-size: 13px; flex: none; }
+    .shot { background: #fff; border-radius: 10px; border: 1px solid var(--ss-line); height: 96px; display: grid; place-items: center; position: relative; }
+    .big-icon { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: #fff; border: 3px solid var(--ss-green); color: #3c4043; box-shadow: 0 0 0 6px rgba(3,199,90,0.15); }
+    .big-icon svg { width: 30px; height: 30px; }
+    .ext-row { display: flex; align-items: center; gap: 10px; background: var(--ss-fill); border-radius: 10px; padding: 10px 12px; width: 88%; font-size: 14px; font-weight: 600; }
+    .ext-row img { width: 22px; height: 22px; border-radius: 5px; }
+    .ext-row span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ext-row .pin { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; border: 3px solid var(--ss-green); background: #fff; color: #3c4043; box-shadow: 0 0 0 5px rgba(3,199,90,0.15); flex: none; }
+    .ext-row .pin svg { width: 18px; height: 18px; }
+    .where { margin-top: 10px; font-size: 13px; color: var(--ss-muted); }
+
+    /* 실제 화면 오른쪽 위를 가리키는 말풍선 */
+    .pointer {
+      position: fixed; top: 10px; right: 18px; z-index: 10;
+      background: var(--ss-ink); color: #fff; border-radius: 12px; padding: 10px 14px 10px 12px;
+      font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+      box-shadow: var(--ss-shadow-pop); animation: bob 1.6s ease-in-out infinite;
+    }
+    .pointer::before { content: ''; position: absolute; top: -7px; right: 26px; border: 8px solid transparent; border-top: 0; border-bottom-color: var(--ss-ink); }
+    .pointer svg { width: 18px; height: 18px; flex: none; }
+    .pointer button { border: 0; background: none; color: #a1a1aa; font: inherit; font-size: 16px; cursor: pointer; padding: 0 0 0 4px; }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .pointer { animation: none; } }
+
+    @media (max-width: 680px) {
+      .how { grid-template-columns: 1fr; }
+      h1 { font-size: 29px; }
+      .btn.primary { width: 100%; padding: 20px; font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="pointer" id="pointer" role="note">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 2.5a2 2 0 0 1 4 0V4.5h3.5A1.5 1.5 0 0 1 19 6v3.5h-2a2 2 0 0 0 0 4h2V17a1.5 1.5 0 0 1-1.5 1.5H14v-2a2 2 0 0 0-4 0v2H6.5A1.5 1.5 0 0 1 5 17v-3.5h2a2 2 0 0 0 0-4H5V6a1.5 1.5 0 0 1 1.5-1.5H10z"/></svg>
+    다음에는 여기 퍼즐 조각을 누르세요
+    <button type="button" id="pointerClose" aria-label="닫기">×</button>
+  </div>
+
+  <div class="wrap">
+    <div class="brand"><img src="icons/icon-48.png" alt="" />스마트스토어 AI 자동답글</div>
+
+    <div>
+      <span class="done">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+        설치 완료
+      </span>
+    </div>
+    <h1>리뷰 답글, 이제 <em>내 말투로</em><br />한 번에 써 드려요.</h1>
+    <p class="lead">아래 초록 버튼만 누르면 됩니다.<br />필요한 화면을 알아서 열어 드려요.</p>
+
+    <button class="btn primary" id="startBtn" type="button">
+      시작하기
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5" /></svg>
+    </button>
+    <div class="btn-help">판매자센터 리뷰 화면과 자동답글 창이 함께 열려요.</div>
+    <div class="cta-note" id="ctaNote"></div>
+
+    <div class="reassure">
+      <span>처음 10건 무료</span>
+      <span>카드 등록 없이 시작</span>
+      <span>답글은 확인하고 직접 올려요</span>
+    </div>
+
+    <section class="later">
+      <h2>다음에 다시 열 때</h2>
+      <p>이 페이지는 처음 한 번만 떠요. 다음부터는 이렇게 열면 돼요.</p>
+      <div class="how">
+        <div class="how-item">
+          <div class="cap"><b>1</b>화면 맨 오른쪽 위, 퍼즐 조각 누르기</div>
+          <div class="shot" aria-hidden="true">
+            <div class="big-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 2.5a2 2 0 0 1 4 0V4.5h3.5A1.5 1.5 0 0 1 19 6v3.5h-2a2 2 0 0 0 0 4h2V17a1.5 1.5 0 0 1-1.5 1.5H14v-2a2 2 0 0 0-4 0v2H6.5A1.5 1.5 0 0 1 5 17v-3.5h2a2 2 0 0 0 0-4H5V6a1.5 1.5 0 0 1 1.5-1.5H10z"/></svg>
+            </div>
+          </div>
+          <div class="where">주소 넣는 칸 오른쪽 끝에 있어요.</div>
+        </div>
+        <div class="how-item">
+          <div class="cap"><b>2</b>목록에서 '스마트스토어 AI' 누르기</div>
+          <div class="shot" aria-hidden="true">
+            <div class="ext-row">
+              <img src="icons/icon-32.png" alt="" />
+              <span>스마트스토어 AI 자동답글</span>
+              <span class="pin"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 3l5 5-2.6 1-3.4 3.4.5 4.3L14 18.2 10.2 14.4 4.4 20.2 3.8 19.6l5.8-5.8L5.8 10l1.5-1.5 4.3.5L15 5.6z"/></svg></span>
+            </div>
+          </div>
+          <div class="where">옆의 압정을 눌러 두면 다음부터 바로 보여요.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="lib/analytics.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

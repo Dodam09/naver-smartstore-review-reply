@@ -128,6 +128,8 @@ if (!fs.existsSync(packDir)) {
     'background.js',
     'lib/lookup-days.js',
     'lib/ai-proxy.js',
+    'welcome.html',
+    'welcome.js',
   ];
   const stale = [];
   for (const rel of syncFiles) {
