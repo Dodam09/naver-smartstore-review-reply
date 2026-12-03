@@ -662,6 +662,12 @@ button.kakao-login {
   border: 1px solid #e5d200;
 }
 
+button.naver-login {
+  background: #03c75a;
+  color: #fff;
+  border: 1px solid #03c75a;
+}
+
 button {
   width: 100%;
   margin-top: var(--space-2);
@@ -1637,8 +1643,13 @@ body.auth-gate #accountCard .card-title {
   min-width: 120px;
 }
 
-.login-promo-actions .kakao-login {
+.login-promo-actions .kakao-login,
+.login-promo-actions .naver-login {
   margin: 0;
+}
+
+.login-promo-actions button[hidden] {
+  display: none !important;
 }
 
 .trial-perk {
@@ -2187,6 +2198,13 @@ button.active-style-change:hover {
   border: 0;
   background: #fee500;
   color: #191919;
+  font-weight: 700;
+}
+.login-promo-actions .naver-login {
+  flex: 1;
+  border: 0;
+  background: #03c75a;
+  color: #fff;
   font-weight: 700;
 }
 .login-promo-actions .login-promo-dismiss {

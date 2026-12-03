@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {
   createKakaoUser,
+  createNaverUser,
   createSession,
   createUser,
   deleteSession,
@@ -9,6 +10,7 @@ import {
   findUserByEmail,
   findUserById,
   findUserByKakaoId,
+  findUserByNaverId,
   setUserSubscriptionActive,
 } from './db.js';
 import { DEFAULT_PLAN_ID, getPlan, normalizePlanId } from './plans.js';
@@ -96,7 +98,8 @@ export function loginUser({ email, password }) {
     throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.');
   }
   if (isOAuthOnlyUser(user)) {
-    throw new Error('카카오 로그인으로 접속해 주세요.');
+    const provider = user.auth_provider === 'naver' ? '네이버' : '카카오';
+    throw new Error(`${provider} 로그인으로 접속해 주세요.`);
   }
   if (!verifyPassword(password, user.password_hash)) {
     throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.');
@@ -125,6 +128,39 @@ export function loginWithKakao({ kakaoId, email }) {
 
     user = createKakaoUser({
       kakaoId: normalizedKakaoId,
+      email: resolvedEmail,
+      displayName: null,
+    });
+  }
+
+  return buildLoginResult(user);
+}
+
+/**
+ * 네이버 로그인. 네이버 고유 id로만 계정을 찾는다.
+ * 같은 이메일의 기존 계정(카카오·이메일)과 자동으로 합치지 않는다(남의 계정 탈취 방지).
+ */
+export function loginWithNaver({ naverId, email }) {
+  const normalizedNaverId = String(naverId || '').trim();
+  if (!normalizedNaverId) {
+    throw new Error('네이버 계정 정보가 올바르지 않습니다.');
+  }
+
+  let user = findUserByNaverId(normalizedNaverId);
+  if (!user) {
+    const preferredEmail = String(email || '').trim().toLowerCase();
+    const safeId = normalizedNaverId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+    const fallbackEmail = `naver_${safeId}@naver.user`;
+    let resolvedEmail = preferredEmail && preferredEmail.includes('@') ? preferredEmail : fallbackEmail;
+    if (findUserByEmail(resolvedEmail)) {
+      resolvedEmail = fallbackEmail;
+    }
+    if (findUserByEmail(resolvedEmail)) {
+      throw new Error('이미 연결된 계정이 있습니다. 관리자에게 문의해 주세요.');
+    }
+
+    user = createNaverUser({
+      naverId: normalizedNaverId,
       email: resolvedEmail,
       displayName: null,
     });

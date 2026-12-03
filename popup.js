@@ -135,6 +135,7 @@ const els = {
   reviewLoginPromo: document.getElementById('reviewLoginPromo'),
   inquiryLoginPromo: document.getElementById('inquiryLoginPromo'),
   kakaoLoginBtn: document.getElementById('kakaoLoginBtn'),
+  naverLoginBtn: document.getElementById('naverLoginBtn'),
   logoutBtn: document.getElementById('logoutBtn'),
   refreshUsageBtn: document.getElementById('refreshUsageBtn'),
   openBillingBtn: document.getElementById('openBillingBtn'),
@@ -168,6 +169,7 @@ let inquiryJobPollTimer = null;
 let reviewStyle;
 let inquiryStyle;
 let kakaoLoginEnabled = false;
+let naverLoginEnabled = false;
 let authGateActive = false;
 let reviewPanelStep = 'fetch';
 let inquiryPanelStep = 'fetch';
@@ -314,10 +316,14 @@ async function init() {
   els.fetchDays.addEventListener('change', scheduleSaveSettings);
   els.inquiryFetchDays.addEventListener('change', scheduleSaveSettings);
   els.kakaoLoginBtn?.addEventListener('click', onKakaoLogin);
+  els.naverLoginBtn?.addEventListener('click', onNaverLogin);
   document.getElementById('emailLoginBtn')?.addEventListener('click', () => onEmailAuth('login'));
   document.getElementById('emailRegisterBtn')?.addEventListener('click', () => onEmailAuth('register'));
   document.querySelectorAll('[data-login-promo]').forEach((btn) => {
     btn.addEventListener('click', onKakaoLogin);
+  });
+  document.querySelectorAll('[data-login-promo-naver]').forEach((btn) => {
+    btn.addEventListener('click', onNaverLogin);
   });
   document.querySelectorAll('[data-dismiss-promo]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2506,6 +2512,20 @@ function updateLoginPromos(loggedIn) {
   if (els.accountTrialPerk) els.accountTrialPerk.hidden = loggedIn;
 }
 
+function loginProviderText() {
+  return naverLoginEnabled ? '네이버나 카카오' : '카카오';
+}
+
+function applyNaverLoginVisibility() {
+  if (els.naverLoginBtn) els.naverLoginBtn.hidden = !naverLoginEnabled;
+  document.querySelectorAll('[data-login-promo-naver]').forEach((btn) => {
+    btn.hidden = !naverLoginEnabled;
+  });
+  document.querySelectorAll('[data-login-promo-desc]').forEach((el) => {
+    el.textContent = `말투 분석 1회 포함 · ${loginProviderText()}로 바로 시작하세요. 마음에 들면 구독으로 이어갈 수 있어요.`;
+  });
+}
+
 function applyAuthGate(loggedIn) {
   authGateActive = false;
   document.body.classList.remove('auth-gate');
@@ -2518,7 +2538,7 @@ function applyAuthGate(loggedIn) {
   if (els.accountCardDesc) {
     els.accountCardDesc.textContent = loggedIn
       ? '사용량·구독·결제를 관리합니다.'
-      : '카카오로 시작하면 무료 체험이 바로 열려요.';
+      : `${loginProviderText()}로 시작하면 무료 체험이 바로 열려요.`;
   }
 
   updateLoginPromos(loggedIn);
@@ -2569,9 +2589,12 @@ async function initAccountUi() {
   try {
     const health = await fetchServerHealth();
     kakaoLoginEnabled = health?.kakaoLoginEnabled !== false;
+    naverLoginEnabled = health?.naverLoginEnabled === true;
   } catch (_) {
     kakaoLoginEnabled = true;
+    naverLoginEnabled = false;
   }
+  applyNaverLoginVisibility();
 
   if (els.kakaoLoginBtn) {
     els.kakaoLoginBtn.hidden = !kakaoLoginEnabled;
@@ -2659,7 +2682,8 @@ async function renderAccountUi() {
       ? session.planName || session.planId || '플랜'
       : session.planName || session.usage?.planName || '무료 체험';
     const accountLabel = session.displayName || session.email || '계정';
-    const providerLabel = session.authProvider === 'kakao' ? '카카오' : '이메일';
+    const providerLabel =
+      session.authProvider === 'kakao' ? '카카오' : session.authProvider === 'naver' ? '네이버' : '이메일';
     els.accountSummary.innerHTML = `
       <div><strong>${escapeHtml(accountLabel)}</strong> <span class="muted-sm">(${providerLabel})</span></div>
       <div>${escapeHtml(planLabel)}</div>
@@ -2821,6 +2845,22 @@ async function onKakaoLogin() {
     if (els.accountStatus) els.accountStatus.textContent = err.message || '카카오 로그인에 실패했습니다.';
   } finally {
     if (els.kakaoLoginBtn) els.kakaoLoginBtn.disabled = false;
+  }
+}
+
+async function onNaverLogin() {
+  if (els.naverLoginBtn) els.naverLoginBtn.disabled = true;
+  if (els.accountStatus) els.accountStatus.textContent = '네이버 로그인 창을 여는 중… (창이 닫히면 [계정]을 다시 확인하세요)';
+
+  try {
+    await loginWithNaver();
+    if (els.accountStatus) els.accountStatus.textContent = '네이버 로그인되었습니다.';
+    await renderAccountUi();
+    switchTab('work');
+  } catch (err) {
+    if (els.accountStatus) els.accountStatus.textContent = err.message || '네이버 로그인에 실패했습니다.';
+  } finally {
+    if (els.naverLoginBtn) els.naverLoginBtn.disabled = false;
   }
 }
 

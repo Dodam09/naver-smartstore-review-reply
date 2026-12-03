@@ -8,6 +8,7 @@ import {
   getAuthFromToken,
   loginUser,
   loginWithKakao,
+  loginWithNaver,
   logoutUser,
   parseBearerToken,
   registerUser,
@@ -138,6 +139,16 @@ import {
   getKakaoRedirectUri,
   isKakaoConfigured,
 } from './kakao.js';
+import {
+  buildNaverAuthorizeUrl,
+  buildNaverSuccessUrl,
+  consumeNaverOAuthState,
+  createNaverOAuthState,
+  exchangeNaverCodeForToken,
+  fetchNaverUser,
+  getNaverRedirectUri,
+  isNaverConfigured,
+} from './naver.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -313,6 +324,7 @@ app.get('/health', (_req, res) => {
     authEnabled: true,
     registrationOpen: ALLOW_REGISTRATION,
     kakaoLoginEnabled: isKakaoConfigured(),
+    naverLoginEnabled: isNaverConfigured(),
     adminConfigured: !!ADMIN_SECRET,
     billing: getBillingConfig(),
     requireSubscription: REQUIRE_SUBSCRIPTION,
@@ -403,6 +415,57 @@ app.get('/api/auth/kakao/config', (_req, res) => {
     enabled: isKakaoConfigured(),
     redirectUri: isKakaoConfigured() ? getKakaoRedirectUri() : null,
     clientSecretConfigured: !!String(process.env.KAKAO_CLIENT_SECRET || '').trim(),
+  });
+});
+
+app.get('/api/auth/naver/login', (req, res) => {
+  if (!isNaverConfigured()) {
+    res.status(503).json({ ok: false, error: '네이버 로그인이 설정되지 않았습니다.' });
+    return;
+  }
+
+  const source = req.query.source === 'extension' ? 'extension' : 'web';
+  const state = createNaverOAuthState(source);
+  res.redirect(buildNaverAuthorizeUrl(state));
+});
+
+app.get('/api/auth/naver/callback', async (req, res) => {
+  if (!isNaverConfigured()) {
+    res.redirect(buildNaverSuccessUrl({ error: '네이버 로그인이 설정되지 않았습니다.' }));
+    return;
+  }
+
+  const code = String(req.query.code || '');
+  const state = String(req.query.state || '');
+
+  if (req.query.error) {
+    res.redirect(buildNaverSuccessUrl({ error: '네이버 로그인이 취소되었습니다.' }));
+    return;
+  }
+
+  if (!code || !consumeNaverOAuthState(state)) {
+    res.redirect(buildNaverSuccessUrl({ error: '로그인 요청이 만료되었거나 올바르지 않습니다.' }));
+    return;
+  }
+
+  try {
+    const tokenData = await exchangeNaverCodeForToken(code, state);
+    const profile = await fetchNaverUser(tokenData.access_token);
+    const result = loginWithNaver({
+      naverId: profile.id,
+      email: profile.email || null,
+    });
+    res.redirect(buildNaverSuccessUrl({ token: result.token }));
+  } catch (err) {
+    res.redirect(buildNaverSuccessUrl({ error: err.message || '네이버 로그인에 실패했습니다.' }));
+  }
+});
+
+app.get('/api/auth/naver/config', (_req, res) => {
+  res.json({
+    ok: true,
+    enabled: isNaverConfigured(),
+    redirectUri: isNaverConfigured() ? getNaverRedirectUri() : null,
   });
 });
 
@@ -1819,6 +1882,9 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(
     `Free trial: ${FREE_TRIAL.replyLimit} replies + ${FREE_TRIAL.toneLimit} tone / account (lifetime)`
   );
+  if (isNaverConfigured()) {
+    console.log(`Naver login enabled (redirect: ${getNaverRedirectUri()})`);
+  }
   if (isKakaoConfigured()) {
     console.log(`Kakao login enabled (redirect: ${getKakaoRedirectUri()})`);
   }

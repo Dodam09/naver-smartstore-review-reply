@@ -136,15 +136,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === 'KAKAO_LOGIN') {
-    trackAnalyticsEvent('login_click', { provider: 'kakao' });
-    startKakaoLoginFlow()
+  if (message.type === 'KAKAO_LOGIN' || message.type === 'NAVER_LOGIN') {
+    const provider = message.type === 'NAVER_LOGIN' ? 'naver' : 'kakao';
+    const startFlow = provider === 'naver' ? startNaverLoginFlow : startKakaoLoginFlow;
+    trackAnalyticsEvent('login_click', { provider });
+    startFlow()
       .then(async (data) => {
-        await trackAnalyticsEvent('login_success', { provider: 'kakao' });
+        await trackAnalyticsEvent('login_success', { provider });
         sendResponse({ ok: true, data });
       })
       .catch(async (err) => {
-        await trackAnalyticsEvent('login_fail', { provider: 'kakao', error: String(err?.message || err).slice(0, 120) });
+        await trackAnalyticsEvent('login_fail', { provider, error: String(err?.message || err).slice(0, 120) });
         sendResponse({ ok: false, error: err.message || String(err) });
       });
     return true;
