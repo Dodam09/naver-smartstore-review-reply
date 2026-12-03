@@ -35,7 +35,8 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
-import { recordAnalyticsEvent, recordUninstall } from './analytics.js';
+import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall } from './analytics.js';
+import { ownerCounts } from './owner-filter.js';
 import { buildJourneyReport, buildTodayInstalls } from './journey.js';
 import {
   adminActivateSubscription,
@@ -919,7 +920,19 @@ app.get('/api/analytics/uninstall', (req, res) => {
 
 app.get('/api/admin/today', requireAdmin, (_req, res) => {
   try {
-    res.json({ ok: true, ...buildTodayInstalls() });
+    res.json({ ok: true, ...buildTodayInstalls(), owners: ownerCounts() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+// 지금 계정 전부를 사장님 것으로 등록 + 이력 백업 후 비우기 (계정 · 결제 · 답글 기록은 그대로)
+app.post('/api/admin/analytics/reset', requireAdmin, (req, res) => {
+  try {
+    if (req.body?.confirm !== 'RESET') {
+      return res.status(400).json({ ok: false, error: '확인 값이 없습니다.' });
+    }
+    res.json({ ok: true, ...backupAndResetAnalytics() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }

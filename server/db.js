@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { isOwnerUser } from './owner-filter.js';
 import { makeKoreanNickname } from './nicknames.js';
 import { DEFAULT_PLAN_ID, normalizePaidPlanId, normalizePlanId } from './plans.js';
 import {
@@ -1347,6 +1348,7 @@ export function linkAnalyticsInstallUser(installId, userId) {
 export function markUserInstallGenerated(userId, { channel = null, touchLastSeen = false } = {}) {
   const uid = Number(userId);
   if (!uid) return false;
+  if (isOwnerUser(uid)) return false;
   const db = getDb();
   const install = db
     .prepare(

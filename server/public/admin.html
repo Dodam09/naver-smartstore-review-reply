@@ -323,7 +323,10 @@
         <div class="card" id="todayCard" style="margin-bottom:16px;">
           <div class="card-head">
             <h2 id="todayTitle">오늘 설치 · 삭제</h2>
-            <span class="hint">한국 시간 오늘 0시부터 · 삭제는 이번 확장 업데이트가 깔린 사람부터 잡힙니다</span>
+            <span class="hint">한국 시간 오늘 0시부터 · 삭제는 이번 확장 업데이트가 깔린 사람부터 잡힙니다 · <span id="ownerNote"></span></span>
+          </div>
+          <div style="text-align:right;margin-top:-4px;">
+            <button id="resetAnalyticsBtn" class="btn sm danger" type="button">내 계정 등록 + 이력 백업 후 처음부터</button>
           </div>
           <div class="grid-2">
             <div>
@@ -762,6 +765,18 @@
       $('todayUninstallN').textContent = t.uninstalls.length;
       $('todayInstalls').innerHTML = todayTable(t.installs, '오늘 설치한 사람이 없습니다.');
       $('todayUninstalls').innerHTML = todayTable(t.uninstalls, '오늘 삭제한 사람이 없습니다.');
+      const o = t.owners || {};
+      $('ownerNote').textContent = `사장님 계정 ${o.users || 0}개 · PC ${o.installs || 0}대는 기록에서 뺍니다`;
+    }
+
+    async function resetAnalytics() {
+      const ok = confirm('지금 있는 계정을 모두 사장님 계정으로 등록하고, 이력(설치·앱 열기·로그인 시도 등)을 백업한 뒤 비웁니다.
+계정·결제·답글 기록은 그대로입니다.
+진행할까요?');
+      if (!ok) return;
+      const r = await adminApi('/api/admin/analytics/reset', { method: 'POST', body: { confirm: 'RESET' } });
+      showToast(`백업 완료(${r.backupFile}) · 이력 ${r.events}건을 비웠습니다.`);
+      await loadJourney();
     }
 
     async function loadJourney() {
@@ -1091,6 +1106,7 @@
         loadJourney().catch((err) => showToast(err.message, true));
       });
     });
+    $('resetAnalyticsBtn').addEventListener('click', () => resetAnalytics().catch((err) => showToast(err.message, true)));
     document.querySelectorAll('#reasonSeg button').forEach((btn) => {
       btn.addEventListener('click', () => { reasonKind = btn.dataset.reason; renderReasons(); });
     });

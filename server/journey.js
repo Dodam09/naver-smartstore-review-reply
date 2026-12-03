@@ -13,6 +13,7 @@
  *   이제 서버 기록도 같이 본다.
  */
 import { getDb } from './db.js';
+import { isOwnerInstall, isOwnerUser } from './owner-filter.js';
 
 export const JOURNEY_STAGES = [
   { key: 'install', label: '설치' },
@@ -120,26 +121,26 @@ function bump(map, key, extra) {
  */
 export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
   const db = getDb();
-  const installs = db
+  const installsAll = db
     .prepare('SELECT install_id, user_id, extension_version, first_seen_at, last_seen_at FROM analytics_installs')
     .all();
-  const events = db
+  const eventsAll = db
     .prepare('SELECT install_id, user_id, event, meta, created_at FROM analytics_events ORDER BY id ASC')
     .all();
-  const users = db
+  const usersAll = db
     .prepare(
       `SELECT id, email, display_name, auth_provider, created_at, subscription_status, subscription_expires_at
        FROM users`
     )
     .all();
-  const firstReplies = db
+  const firstRepliesAll = db
     .prepare(
       `SELECT user_id, MIN(created_at) AS first_at, COUNT(*) AS n
        FROM usage_logs WHERE kind = 'reply' AND user_id IS NOT NULL
        GROUP BY user_id`
     )
     .all();
-  const paidOrders = db
+  const paidOrdersAll = db
     .prepare(
       `SELECT user_id, MIN(COALESCE(paid_at, created_at)) AS first_at, SUM(amount) AS total
        FROM billing_orders
@@ -147,6 +148,15 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
        GROUP BY user_id`
     )
     .all();
+
+  // 사장님 계정 · PC 기록은 뺀다
+  const isOwnerIns = (i) => isOwnerInstall(i.install_id) || isOwnerUser(i.user_id);
+  const ownerInstallSet = new Set(installsAll.filter(isOwnerIns).map((i) => i.install_id));
+  const installs = installsAll.filter((i) => !ownerInstallSet.has(i.install_id));
+  const events = eventsAll.filter((e) => !ownerInstallSet.has(e.install_id) && !isOwnerUser(e.user_id));
+  const users = usersAll.filter((u) => !isOwnerUser(u.id));
+  const firstReplies = firstRepliesAll.filter((r) => !isOwnerUser(r.user_id));
+  const paidOrders = paidOrdersAll.filter((o) => !isOwnerUser(o.user_id));
 
   const userById = new Map(users.map((u) => [u.id, u]));
   const installById = new Map(installs.map((i) => [i.install_id, i]));
@@ -402,6 +412,7 @@ export function buildTodayInstalls({ now = Date.now() } = {}) {
     db
       .prepare(sql)
       .all(start, end)
+      .filter((r) => !isOwnerInstall(r.install_id) && !isOwnerUser(r.user_id))
       .map((r) => ({
         installId: r.install_id,
         installShort: String(r.install_id || '').slice(0, 8),

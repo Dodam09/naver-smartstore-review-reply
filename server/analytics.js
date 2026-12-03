@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   getAnalyticsFunnel,
   getDb,
@@ -5,6 +7,7 @@ import {
   linkAnalyticsInstallUser,
   upsertAnalyticsInstall,
 } from './db.js';
+import { addOwners, dataDir as ownerDataDir, isOwnerInstall, isOwnerUser } from './owner-filter.js';
 
 const ALLOWED_EVENTS = new Set([
   'install',
@@ -25,6 +28,18 @@ export function recordAnalyticsEvent({ installId, event, userId = null, extensio
   const ev = String(event || '').trim();
   if (!ALLOWED_EVENTS.has(ev)) {
     throw new Error('허용되지 않은 이벤트입니다.');
+  }
+
+  // 사장님 PC · 계정이면 기록하지 않고, 그 PC에 먼저 쌓인 기록(로그인 전)도 지운다
+  const rawId = String(installId || '').trim();
+  if (rawId) {
+    const linked = getDb().prepare('SELECT user_id FROM analytics_installs WHERE install_id = ?').get(rawId);
+    const owner = isOwnerInstall(rawId) || isOwnerUser(userId) || isOwnerUser(linked?.user_id);
+    if (owner) {
+      addOwners({ installIds: [rawId], userIds: [userId, linked?.user_id].filter(Boolean) });
+      purgeInstallRecords(rawId);
+      return { installId: rawId, event: ev, skipped: true };
+    }
   }
 
   const install = upsertAnalyticsInstall(installId, {
@@ -57,6 +72,7 @@ export function recordUninstall({ installId, extensionVersion = null }) {
   const db = getDb();
   const install = db.prepare('SELECT install_id, user_id FROM analytics_installs WHERE install_id = ?').get(id);
   if (!install) return { recorded: false };
+  if (isOwnerInstall(id) || isOwnerUser(install.user_id)) return { recorded: false };
   const already = db
     .prepare(`SELECT 1 FROM analytics_events WHERE install_id = ? AND event = 'uninstall' LIMIT 1`)
     .get(id);
@@ -67,6 +83,45 @@ export function recordUninstall({ installId, extensionVersion = null }) {
     meta: ver ? { version: ver } : null,
   });
   return { recorded: true };
+}
+
+function purgeInstallRecords(installId) {
+  const db = getDb();
+  db.prepare('DELETE FROM analytics_events WHERE install_id = ?').run(installId);
+  db.prepare('DELETE FROM analytics_installs WHERE install_id = ?').run(installId);
+}
+
+/**
+ * 지금 계정 전부를 사장님 것으로 등록하고, 이력(analytics_installs · analytics_events)을
+ * 백업 파일로 저장한 뒤 비운다. 계정 · 결제 · 답글 기록은 건드리지 않는다.
+ */
+export function backupAndResetAnalytics({ dataDir = ownerDataDir(), now = new Date() } = {}) {
+  const db = getDb();
+  const userIds = db.prepare('SELECT id FROM users').all().map((r) => r.id);
+  const installs = db.prepare('SELECT * FROM analytics_installs').all();
+  const events = db.prepare('SELECT * FROM analytics_events ORDER BY id ASC').all();
+  const ownerUserSet = new Set(userIds);
+  const ownerInstallIds = installs.filter((i) => i.user_id && ownerUserSet.has(i.user_id)).map((i) => i.install_id);
+
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+  const dir = path.join(dataDir, 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `analytics-${stamp}.json`);
+  fs.writeFileSync(file, JSON.stringify({ savedAt: now.toISOString(), installs, events }));
+
+  addOwners({ userIds, installIds: ownerInstallIds });
+  db.transaction(() => {
+    db.prepare('DELETE FROM analytics_events').run();
+    db.prepare('DELETE FROM analytics_installs').run();
+  })();
+
+  return {
+    backupFile: path.basename(file),
+    installs: installs.length,
+    events: events.length,
+    ownerUsers: userIds.length,
+    ownerInstalls: ownerInstallIds.length,
+  };
 }
 
 export function getFunnelSummary() {
