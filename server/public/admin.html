@@ -295,6 +295,7 @@
           <button class="tab" type="button" data-admin-tab="users">계정 · 구독</button>
           <button class="tab" type="button" data-admin-tab="replies">답글 기록</button>
           <button class="tab" type="button" data-admin-tab="orders">결제</button>
+          <button class="tab" type="button" data-admin-tab="aicost">AI 비용</button>
         </nav>
         <div class="appbar-actions">
           <span class="muted" id="updatedAt" style="font-size:12px;"></span>
@@ -438,6 +439,46 @@
           </div>
         </div>
         <div class="card"><div id="replyLogsBody"></div></div>
+      </section>
+
+      <!-- AI 비용 -->
+      <section data-admin-panel="aicost" class="hidden">
+        <div class="page-title">
+          <div>
+            <h1>AI 비용</h1>
+            <p id="aiCostNote">Gemini 호출마다 토큰과 비용을 기록합니다. 한국 시간 기준입니다.</p>
+          </div>
+          <div class="seg" id="aiCostDaysSeg">
+            <button type="button" data-days="7">7일</button>
+            <button type="button" data-days="30" class="active">30일</button>
+            <button type="button" data-days="90">90일</button>
+            <button type="button" data-days="0">전체</button>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="kpi"><div class="kpi-label">오늘</div><div class="kpi-value num" id="aiToday">0원</div><div class="kpi-sub" id="aiTodaySub"></div></div>
+          <div class="kpi"><div class="kpi-label">이번 달</div><div class="kpi-value num" id="aiMonth">0원</div><div class="kpi-sub" id="aiMonthSub"></div></div>
+          <div class="kpi"><div class="kpi-label">기간 합계</div><div class="kpi-value num" id="aiTotal">0원</div><div class="kpi-sub" id="aiTotalSub"></div></div>
+          <div class="kpi"><div class="kpi-label">답글 1건 평균</div><div class="kpi-value num" id="aiAvgReply">0원</div><div class="kpi-sub" id="aiAvgReplySub"></div></div>
+          <div class="kpi"><div class="kpi-label">지금 모델</div><div class="kpi-value" id="aiModel" style="font-size:18px;">-</div><div class="kpi-sub" id="aiModelSub"></div></div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div class="card-head"><h2>날짜별 비용</h2><span class="hint" id="aiTrendHint"></span></div>
+          <div class="trend" id="aiTrend"></div>
+          <div class="t-axis" id="aiTrendAxis"></div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div class="card-head"><h2>기능별</h2></div>
+          <div class="table-wrap" id="aiByFeature"></div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div class="card-head"><h2>사용자별 (비용 많은 순 30명)</h2></div>
+          <div class="table-wrap" id="aiByUser"></div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div class="card-head"><h2>모델별</h2><span class="hint">가격은 100만 토큰당 달러 · 생각 토큰은 출력 값으로 계산</span></div>
+          <div class="table-wrap" id="aiByModel"></div>
+        </div>
       </section>
 
       <!-- 결제 -->
@@ -1034,8 +1075,59 @@
       renderRecentOrders();
     }
 
+    /* ───────── AI 비용 ───────── */
+    let aiCostDays = 30;
+    const won = (n) => {
+      const v = Number(n) || 0;
+      return `${v < 100 ? v.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('ko-KR')}원`;
+    };
+    const tok = (n) => {
+      const v = Number(n) || 0;
+      return v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(v);
+    };
+    function aiTable(head, rows) {
+      if (!rows.length) return '<div class="empty">아직 기록이 없습니다.</div>';
+      return `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    }
+    async function loadAiCost() {
+      const d = await adminApi(`/api/admin/ai-cost?days=${aiCostDays}`);
+      const sub = (r) => `${(r.calls || 0).toLocaleString('ko-KR')}회 · 입력 ${tok(r.promptTokens)} · 출력 ${tok(r.outputTokens)} · 생각 ${tok(r.thoughtTokens)}`;
+      $('aiToday').textContent = won(d.today.costKrw);
+      $('aiTodaySub').textContent = sub(d.today);
+      $('aiMonth').textContent = won(d.month.costKrw);
+      $('aiMonthSub').textContent = sub(d.month);
+      $('aiTotal').textContent = won(d.total.costKrw);
+      $('aiTotalSub').textContent = `${d.days ? `최근 ${d.days}일` : '전체'} · ${sub(d.total)}`;
+      const replies = (d.byFeature || []).filter((f) => f.feature === 'reply_review' || f.feature === 'reply_inquiry');
+      const rCalls = replies.reduce((a, f) => a + f.calls, 0);
+      const rKrw = replies.reduce((a, f) => a + f.costKrw, 0);
+      $('aiAvgReply').textContent = rCalls ? won(Math.round((rKrw / rCalls) * 100) / 100) : '-';
+      $('aiAvgReplySub').textContent = rCalls ? `답글 ${rCalls.toLocaleString('ko-KR')}회 기준 · 재시도 포함` : '';
+      const p = (d.prices || {})[d.currentModel];
+      $('aiModel').textContent = d.currentModel || '-';
+      $('aiModelSub').textContent = `${p ? `입력 $${p.in} · 출력 $${p.out}` : '가격 미등록'} · 1달러 ${d.usdKrw.toLocaleString('ko-KR')}원`;
+
+      const days = d.daily || [];
+      const max = Math.max(0.0001, ...days.map((x) => x.costKrw));
+      $('aiTrend').innerHTML = days.length
+        ? days.map((x) => `<div class="t-day" title="${x.day} · ${won(x.costKrw)} · ${x.calls}회"><div class="t-bar" style="height:${Math.max((x.costKrw / max) * 100, 3)}%;background:var(--green)"></div></div>`).join('')
+        : '<div class="empty" style="width:100%">아직 기록이 없습니다.</div>';
+      $('aiTrendAxis').innerHTML = days.length ? `<span>${days[0].day.slice(5)}</span><span>${days[days.length - 1].day.slice(5)}</span>` : '';
+      $('aiTrendHint').textContent = days.length ? `가장 많은 날 ${won(max)}` : '';
+
+      const totalKrw = d.total.costKrw || 0;
+      const share = (k) => (totalKrw ? `${Math.round((k / totalKrw) * 100)}%` : '-');
+      $('aiByFeature').innerHTML = aiTable(['기능', '횟수', '비용', '비중', '1회 평균', '입력', '출력', '생각'],
+        (d.byFeature || []).map((f) => `<tr><td>${escapeHtml(f.label)}</td><td class="num">${f.calls.toLocaleString('ko-KR')}</td><td class="num">${won(f.costKrw)}</td><td class="num">${share(f.costKrw)}</td><td class="num">${won(f.avgKrw)}</td><td class="num muted">${tok(f.promptTokens)}</td><td class="num muted">${tok(f.outputTokens)}</td><td class="num muted">${tok(f.thoughtTokens)}</td></tr>`));
+      const planName = (id) => (!id || id === 'none' ? '미구독' : ((plans || []).find((pl) => pl.id === id)?.name) || id);
+      $('aiByUser').innerHTML = aiTable(['계정', '요금제', '횟수', '비용', '1회 평균'],
+        (d.byUser || []).map((u) => `<tr><td>${escapeHtml(u.displayName || u.email || (u.userId ? `#${u.userId}` : '로그인 없음'))}<div class="muted" style="font-size:12px;">${escapeHtml(u.email || '')}</div></td><td>${escapeHtml(planName(u.planId))}</td><td class="num">${u.calls.toLocaleString('ko-KR')}</td><td class="num">${won(u.costKrw)}</td><td class="num">${won(u.calls ? Math.round((u.costKrw / u.calls) * 100) / 100 : 0)}</td></tr>`));
+      $('aiByModel').innerHTML = aiTable(['모델', '횟수', '비용', '입력', '출력', '생각', '가격(입력/출력)'],
+        (d.byModel || []).map((m) => { const pr = (d.prices || {})[m.model]; return `<tr><td>${escapeHtml(m.model)}</td><td class="num">${m.calls.toLocaleString('ko-KR')}</td><td class="num">${won(m.costKrw)}</td><td class="num muted">${tok(m.promptTokens)}</td><td class="num muted">${tok(m.outputTokens)}</td><td class="num muted">${tok(m.thoughtTokens)}</td><td class="num muted">${pr ? `$${pr.in} / $${pr.out}` : '미등록'}</td></tr>`; }));
+    }
+
     async function loadAll() {
-      await Promise.all([loadDashboard(), loadJourney()]);
+      await Promise.all([loadDashboard(), loadJourney(), loadAiCost()]);
       $('updatedAt').textContent = `${formatKst(new Date().toISOString()).slice(11)} 기준`;
     }
 
@@ -1073,7 +1165,7 @@
     }
 
     function setAdminTab(name) {
-      const tabs = ['journey', 'users', 'replies', 'orders'];
+      const tabs = ['journey', 'users', 'replies', 'orders', 'aicost'];
       const next = tabs.includes(name) ? name : 'journey';
       document.querySelectorAll('[data-admin-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.adminTab === next));
       document.querySelectorAll('[data-admin-panel]').forEach((panel) => panel.classList.toggle('hidden', panel.dataset.adminPanel !== next));
@@ -1096,6 +1188,13 @@
     $('peopleMore').querySelector('button').addEventListener('click', () => { peopleLimit += 50; renderPeople(); });
     document.querySelectorAll('.chip[data-filter]').forEach((chip) => chip.addEventListener('click', () => setFilter(chip.dataset.filter)));
     document.querySelectorAll('[data-admin-tab]').forEach((btn) => btn.addEventListener('click', () => setAdminTab(btn.dataset.adminTab)));
+    document.querySelectorAll('#aiCostDaysSeg button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        aiCostDays = Number(btn.dataset.days) || 0;
+        document.querySelectorAll('#aiCostDaysSeg button').forEach((b) => b.classList.toggle('active', b === btn));
+        loadAiCost().catch((err) => showToast(err.message, true));
+      });
+    });
     document.querySelectorAll('#daysSeg button').forEach((btn) => {
       btn.addEventListener('click', () => {
         journeyDays = Number(btn.dataset.days) || 0;

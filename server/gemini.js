@@ -4,6 +4,7 @@ import {
   getGeminiQueueStats,
   withGeminiSlot,
 } from './gemini-queue.js';
+import { recordAiUsage } from './ai-cost.js';
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
@@ -227,6 +228,8 @@ async function generateContent(rawBody, { model, signal, maxRetries = getMaxRetr
         }
         throw err;
       }
+
+      recordAiUsage({ model: geminiModel, usage: data?.usageMetadata });
 
       try {
         return extractText(data);

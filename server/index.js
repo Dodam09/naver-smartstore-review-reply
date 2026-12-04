@@ -148,6 +148,7 @@ import {
   getKakaoRedirectUri,
   isKakaoConfigured,
 } from './kakao.js';
+import { aiCostContext, getAiCostReport } from './ai-cost.js';
 import {
   buildGoogleAuthorizeUrl,
   buildGoogleSuccessUrl,
@@ -982,6 +983,15 @@ app.get('/api/analytics/uninstall', (req, res) => {
     );
 });
 
+app.get('/api/admin/ai-cost', requireAdmin, (req, res) => {
+  try {
+    const days = req.query.days === undefined ? 30 : Number(req.query.days);
+    res.json({ ok: true, ...getAiCostReport({ days: Number.isFinite(days) ? days : 30 }) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
 app.get('/api/admin/today', requireAdmin, (_req, res) => {
   try {
     res.json({ ok: true, ...buildTodayInstalls(), owners: ownerCounts() });
@@ -1087,7 +1097,11 @@ app.post('/api/admin/orders/:id/refund', requireAdmin, async (req, res) => {
   }
 });
 
-app.post('/api/analyze-tone', authenticate, async (req, res) => {
+app.post(
+  '/api/analyze-tone',
+  authenticate,
+  aiCostContext((req) => (req.body?.context === 'inquiry' ? 'tone_inquiry' : 'tone_review')),
+  async (req, res) => {
   const signal = attachClientAbort(req, res);
   const work = async () => {
     // 확장이 첫 가져오기 때 자동으로 하는 분석은 하루 몇 번까지 횟수에서 빼 준다.
@@ -1627,7 +1641,7 @@ function knowledgeErrorStatus(err) {
   return 400;
 }
 
-app.post('/api/knowledge/draft-from-inquiries', authenticate, async (req, res) => {
+app.post('/api/knowledge/draft-from-inquiries', authenticate, aiCostContext('knowledge_draft'), async (req, res) => {
   const signal = attachClientAbort(req, res);
   try {
     if (req.auth.mode === 'user' && !requireUserAuth(req, res)) return;
@@ -1738,7 +1752,11 @@ app.delete(/^\/api\/knowledge\/entries\/(.+)$/, authenticate, (req, res) => {
   }
 });
 
-app.post('/api/generate-reply', authenticate, async (req, res) => {
+app.post(
+  '/api/generate-reply',
+  authenticate,
+  aiCostContext((req) => (req.body?.channel === 'inquiry' ? 'reply_inquiry' : 'reply_review')),
+  async (req, res) => {
   const signal = attachClientAbort(req, res);
   const work = async () => {
     if (req.auth.mode === 'user') {
