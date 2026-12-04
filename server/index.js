@@ -1104,7 +1104,8 @@ app.post('/api/analyze-tone', authenticate, async (req, res) => {
     }
 
     const context = req.body?.context === 'inquiry' ? 'inquiry' : 'review';
-    const model = req.body?.model;
+    // 모델은 서버 설정(GEMINI_MODEL)만 쓴다. 확장이 보낸 값은 무시(비싼 모델 지정 방지).
+    const model = undefined;
     const inquiryPairs = context === 'inquiry' ? normalizeInquiryPairs(req.body?.pairs) : [];
     const normalized =
       inquiryPairs.length >= 2
@@ -1640,7 +1641,8 @@ app.post('/api/knowledge/draft-from-inquiries', authenticate, async (req, res) =
       return;
     }
 
-    const model = req.body?.model;
+    // 모델은 서버 설정(GEMINI_MODEL)만 쓴다. 확장이 보낸 값은 무시(비싼 모델 지정 방지).
+    const model = undefined;
     const prompt = buildInquiryKnowledgeDraftPrompt(pairs);
     let raw = await generateText(prompt, { model, temperature: 0.1, signal });
     let draft = parseInquiryKnowledgeDraft(raw);
@@ -1752,7 +1754,8 @@ app.post('/api/generate-reply', authenticate, async (req, res) => {
     const channel = req.body?.channel === 'inquiry' ? 'inquiry' : 'review';
     const systemPrompt = String(req.body?.systemPrompt || '').trim();
     const row = req.body?.row;
-    const model = req.body?.model;
+    // 모델은 서버 설정(GEMINI_MODEL)만 쓴다. 확장이 보낸 값은 무시(비싼 모델 지정 방지).
+    const model = undefined;
 
     if (!systemPrompt) {
       res.status(400).json({ ok: false, error: 'systemPrompt가 필요합니다.' });
