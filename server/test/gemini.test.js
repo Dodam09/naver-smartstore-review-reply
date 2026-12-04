@@ -161,3 +161,23 @@ test('GEMINI_API_KEY 미설정 시 가짜 성공 없이 오류를 반환한다',
     process.env.GEMINI_API_KEY = prev || 'test-key';
   }
 });
+
+test('Gemini 3 계열은 생각을 기본 low로 줄이고, 다른 설정은 건드리지 않는다', async () => {
+  const { withThinkingConfig } = await import('../gemini.js');
+  const body = { contents: [], generationConfig: { temperature: 0.7 } };
+  const saved = process.env.GEMINI_THINKING_LEVEL;
+  try {
+    delete process.env.GEMINI_THINKING_LEVEL;
+    const out = withThinkingConfig(body, 'gemini-3.8-flash');
+    assert.deepEqual(out.generationConfig, { temperature: 0.7, thinkingConfig: { thinkingLevel: 'low' } });
+    assert.equal(body.generationConfig.thinkingConfig, undefined);
+    assert.equal(withThinkingConfig(body, 'gemini-2.5-flash'), body);
+    process.env.GEMINI_THINKING_LEVEL = 'default';
+    assert.equal(withThinkingConfig(body, 'gemini-3.8-flash'), body);
+    process.env.GEMINI_THINKING_LEVEL = 'high';
+    assert.equal(withThinkingConfig(body, 'gemini-3.8-flash').generationConfig.thinkingConfig.thinkingLevel, 'high');
+  } finally {
+    if (saved === undefined) delete process.env.GEMINI_THINKING_LEVEL;
+    else process.env.GEMINI_THINKING_LEVEL = saved;
+  }
+});

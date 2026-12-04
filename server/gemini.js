@@ -5,7 +5,7 @@ import {
   withGeminiSlot,
 } from './gemini-queue.js';
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
 function timeoutMs() {
   return Math.max(50, Number(process.env.GEMINI_TIMEOUT_MS || 20000) || 20000);
@@ -165,8 +165,24 @@ async function fetchOnce(url, body, signal) {
   }, signal);
 }
 
-async function generateContent(body, { model, signal, maxRetries = getMaxRetries() } = {}) {
+/**
+ * Gemini 3 계열은 답하기 전 「생각」을 길게 해서 느리고 비싸다.
+ * 답글 쓰기에는 깊은 생각이 필요 없으므로 기본 'low'로 줄인다.
+ * GEMINI_THINKING_LEVEL=low|medium|high 로 바꿀 수 있고, default 면 모델 기본값을 쓴다.
+ */
+export function withThinkingConfig(body, model) {
+  if (!/^gemini-3/i.test(String(model || ''))) return body;
+  const level = String(process.env.GEMINI_THINKING_LEVEL || 'low').trim().toLowerCase();
+  if (!level || level === 'default') return body;
+  return {
+    ...body,
+    generationConfig: { ...(body.generationConfig || {}), thinkingConfig: { thinkingLevel: level } },
+  };
+}
+
+async function generateContent(rawBody, { model, signal, maxRetries = getMaxRetries() } = {}) {
   const geminiModel = model || DEFAULT_MODEL;
+  const body = withThinkingConfig(rawBody, geminiModel);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${encodeURIComponent(getApiKey())}`;
   let lastError;
 
