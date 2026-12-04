@@ -140,9 +140,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === 'KAKAO_LOGIN' || message.type === 'NAVER_LOGIN') {
-    const provider = message.type === 'NAVER_LOGIN' ? 'naver' : 'kakao';
-    const startFlow = provider === 'naver' ? startNaverLoginFlow : startKakaoLoginFlow;
+  if (message.type === 'KAKAO_LOGIN' || message.type === 'NAVER_LOGIN' || message.type === 'GOOGLE_LOGIN') {
+    const provider =
+      message.type === 'GOOGLE_LOGIN' ? 'google' : message.type === 'NAVER_LOGIN' ? 'naver' : 'kakao';
+    const startFlow =
+      provider === 'google' ? startGoogleLoginFlow : provider === 'naver' ? startNaverLoginFlow : startKakaoLoginFlow;
     trackAnalyticsEvent('login_click', { provider });
     startFlow()
       .then(async (data) => {

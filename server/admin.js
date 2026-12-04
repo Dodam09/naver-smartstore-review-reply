@@ -34,6 +34,7 @@ function formatAdminUser(user, period = currentPeriod()) {
     displayName: user.display_name || null,
     authProvider: user.auth_provider || 'email',
     kakaoId: user.kakao_id || null,
+    googleId: user.google_id || null,
     planId: active ? user.plan_id : 'none',
     planName: plan.name,
     activationPlanId: active ? user.plan_id : 'basic',

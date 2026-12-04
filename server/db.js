@@ -681,6 +681,12 @@ function migrateUsersTable(database) {
   database.exec(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_naver_id ON users(naver_id) WHERE naver_id IS NOT NULL`
   );
+  if (!cols.includes('google_id')) {
+    database.exec(`ALTER TABLE users ADD COLUMN google_id TEXT`);
+  }
+  database.exec(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id ON users(google_id) WHERE google_id IS NOT NULL`
+  );
   if (!cols.includes('auth_provider')) {
     database.exec(`ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'email'`);
   }
@@ -895,6 +901,12 @@ export function findUserByNaverId(naverId) {
   return getDb().prepare('SELECT * FROM users WHERE naver_id = ?').get(id);
 }
 
+export function findUserByGoogleId(googleId) {
+  const id = String(googleId || '').trim();
+  if (!id) return undefined;
+  return getDb().prepare('SELECT * FROM users WHERE google_id = ?').get(id);
+}
+
 function allocateDisplayName(preferred) {
   const given = String(preferred || '').trim();
   if (given && !/^\d+$/.test(given)) return given;
@@ -938,6 +950,18 @@ export function createNaverUser({ naverId, email, displayName, planId = DEFAULT_
        VALUES (?, 'oauth:naver', ?, ?, 'naver', ?, 1)`
     )
     .run(normalizedEmail, normalizedPlan, String(naverId), allocateDisplayName(displayName));
+  return findUserById(result.lastInsertRowid);
+}
+
+export function createGoogleUser({ googleId, email, displayName, planId = DEFAULT_PLAN_ID }) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const normalizedPlan = normalizePlanId(planId);
+  const result = getDb()
+    .prepare(
+      `INSERT INTO users (email, password_hash, plan_id, google_id, auth_provider, display_name, usage_legacy_migrated)
+       VALUES (?, 'oauth:google', ?, ?, 'google', ?, 1)`
+    )
+    .run(normalizedEmail, normalizedPlan, String(googleId), allocateDisplayName(displayName));
   return findUserById(result.lastInsertRowid);
 }
 

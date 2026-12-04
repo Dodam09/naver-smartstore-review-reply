@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  createGoogleUser,
   createKakaoUser,
   createNaverUser,
   createSession,
@@ -8,6 +9,7 @@ import {
   ensureUserDisplayName,
   findSession,
   findUserByEmail,
+  findUserByGoogleId,
   findUserById,
   findUserByKakaoId,
   findUserByNaverId,
@@ -102,7 +104,7 @@ export function loginUser({ email, password }) {
     throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.');
   }
   if (isOAuthOnlyUser(user)) {
-    const provider = user.auth_provider === 'naver' ? '네이버' : '카카오';
+    const provider = { google: '구글', naver: '네이버' }[user.auth_provider] || '카카오';
     throw new Error(`${provider} 로그인으로 접속해 주세요.`);
   }
   if (String(password || '').length > PASSWORD_MAX_LENGTH || !verifyPassword(password, user.password_hash)) {
@@ -165,6 +167,40 @@ export function loginWithNaver({ naverId, email }) {
 
     user = createNaverUser({
       naverId: normalizedNaverId,
+      email: resolvedEmail,
+      displayName: null,
+    });
+  }
+
+  return buildLoginResult(user);
+}
+
+/**
+ * 구글 로그인. 구글 고유 id(sub)로만 계정을 찾는다.
+ * 같은 이메일의 기존 계정(카카오·네이버·이메일)과 자동으로 합치지 않는다(남의 계정 탈취 방지).
+ * 이메일은 구글이 확인한(email_verified) 것만 쓴다.
+ */
+export function loginWithGoogle({ googleId, email, emailVerified }) {
+  const normalizedGoogleId = String(googleId || '').trim();
+  if (!normalizedGoogleId) {
+    throw new Error('구글 계정 정보가 올바르지 않습니다.');
+  }
+
+  let user = findUserByGoogleId(normalizedGoogleId);
+  if (!user) {
+    const preferredEmail = emailVerified ? String(email || '').trim().toLowerCase() : '';
+    const safeId = normalizedGoogleId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+    const fallbackEmail = `google_${safeId}@google.user`;
+    let resolvedEmail = preferredEmail && preferredEmail.includes('@') ? preferredEmail : fallbackEmail;
+    if (findUserByEmail(resolvedEmail)) {
+      resolvedEmail = fallbackEmail;
+    }
+    if (findUserByEmail(resolvedEmail)) {
+      throw new Error('이미 연결된 계정이 있습니다. 관리자에게 문의해 주세요.');
+    }
+
+    user = createGoogleUser({
+      googleId: normalizedGoogleId,
       email: resolvedEmail,
       displayName: null,
     });

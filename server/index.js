@@ -7,6 +7,7 @@ import {
   ensurePasswordUser,
   getAuthFromToken,
   loginUser,
+  loginWithGoogle,
   loginWithKakao,
   loginWithNaver,
   logoutUser,
@@ -147,6 +148,16 @@ import {
   getKakaoRedirectUri,
   isKakaoConfigured,
 } from './kakao.js';
+import {
+  buildGoogleAuthorizeUrl,
+  buildGoogleSuccessUrl,
+  consumeGoogleOAuthState,
+  createGoogleOAuthState,
+  exchangeGoogleCodeForToken,
+  fetchGoogleUser,
+  getGoogleRedirectUri,
+  isGoogleConfigured,
+} from './google.js';
 import {
   buildNaverAuthorizeUrl,
   buildNaverSuccessUrl,
@@ -332,6 +343,7 @@ app.get('/health', (_req, res) => {
     geminiConfigured: isGeminiConfigured(),
     authEnabled: true,
     registrationOpen: ALLOW_REGISTRATION,
+    googleLoginEnabled: isGoogleConfigured(),
     kakaoLoginEnabled: isKakaoConfigured(),
     naverLoginEnabled: isNaverConfigured() && isNaverLoginPublic(),
     adminConfigured: !!ADMIN_SECRET,
@@ -384,6 +396,58 @@ app.post('/api/auth/login', (req, res) => {
     recordLoginFailure(email);
     res.status(401).json({ ok: false, error: err.message || String(err) });
   }
+});
+
+app.get('/api/auth/google/login', (req, res) => {
+  if (!isGoogleConfigured()) {
+    res.status(503).json({ ok: false, error: '구글 로그인이 설정되지 않았습니다.' });
+    return;
+  }
+
+  const source = req.query.source === 'extension' ? 'extension' : 'web';
+  const state = createGoogleOAuthState(source);
+  res.redirect(buildGoogleAuthorizeUrl(state));
+});
+
+app.get('/api/auth/google/callback', async (req, res) => {
+  if (!isGoogleConfigured()) {
+    res.redirect(buildGoogleSuccessUrl({ error: '구글 로그인이 설정되지 않았습니다.' }));
+    return;
+  }
+
+  const code = String(req.query.code || '');
+  const state = String(req.query.state || '');
+
+  if (req.query.error) {
+    res.redirect(buildGoogleSuccessUrl({ error: '구글 로그인이 취소되었습니다.' }));
+    return;
+  }
+
+  if (!code || !consumeGoogleOAuthState(state)) {
+    res.redirect(buildGoogleSuccessUrl({ error: '로그인 요청이 만료되었거나 올바르지 않습니다.' }));
+    return;
+  }
+
+  try {
+    const tokenData = await exchangeGoogleCodeForToken(code);
+    const profile = await fetchGoogleUser(tokenData.access_token);
+    const result = loginWithGoogle({
+      googleId: profile.sub,
+      email: profile.email || null,
+      emailVerified: profile.email_verified === true || profile.email_verified === 'true',
+    });
+    res.redirect(buildGoogleSuccessUrl({ token: result.token }));
+  } catch (err) {
+    res.redirect(buildGoogleSuccessUrl({ error: err.message || '구글 로그인에 실패했습니다.' }));
+  }
+});
+
+app.get('/api/auth/google/config', (_req, res) => {
+  res.json({
+    ok: true,
+    enabled: isGoogleConfigured(),
+    redirectUri: isGoogleConfigured() ? getGoogleRedirectUri() : null,
+  });
 });
 
 app.get('/api/auth/kakao/login', (req, res) => {

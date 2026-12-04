@@ -668,6 +668,13 @@ button.naver-login {
   border: 1px solid #03c75a;
 }
 
+button.google-login {
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  font-weight: 700;
+}
+
 button {
   width: 100%;
   margin-top: var(--space-2);
@@ -1644,7 +1651,8 @@ body.auth-gate #accountCard .card-title {
 }
 
 .login-promo-actions .kakao-login,
-.login-promo-actions .naver-login {
+.login-promo-actions .naver-login,
+.login-promo-actions .google-login {
   margin: 0;
 }
 
@@ -2205,6 +2213,13 @@ button.active-style-change:hover {
   border: 0;
   background: #03c75a;
   color: #fff;
+  font-weight: 700;
+}
+.login-promo-actions .google-login {
+  flex: 1;
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #1f1f1f;
   font-weight: 700;
 }
 .login-promo-actions .login-promo-dismiss {

@@ -134,6 +134,7 @@ const els = {
   accountLoggedIn: document.getElementById('accountLoggedIn'),
   reviewLoginPromo: document.getElementById('reviewLoginPromo'),
   inquiryLoginPromo: document.getElementById('inquiryLoginPromo'),
+  googleLoginBtn: document.getElementById('googleLoginBtn'),
   kakaoLoginBtn: document.getElementById('kakaoLoginBtn'),
   naverLoginBtn: document.getElementById('naverLoginBtn'),
   logoutBtn: document.getElementById('logoutBtn'),
@@ -168,6 +169,7 @@ let inquiryRows = [];
 let inquiryJobPollTimer = null;
 let reviewStyle;
 let inquiryStyle;
+let googleLoginEnabled = false;
 let kakaoLoginEnabled = false;
 let naverLoginEnabled = false;
 let authGateActive = false;
@@ -315,6 +317,7 @@ async function init() {
   els.apiKey.addEventListener('input', scheduleSaveSettings);
   els.fetchDays.addEventListener('change', scheduleSaveSettings);
   els.inquiryFetchDays.addEventListener('change', scheduleSaveSettings);
+  els.googleLoginBtn?.addEventListener('click', onGoogleLogin);
   els.kakaoLoginBtn?.addEventListener('click', onKakaoLogin);
   els.naverLoginBtn?.addEventListener('click', onNaverLogin);
   document.getElementById('emailLoginBtn')?.addEventListener('click', () => onEmailAuth('login'));
@@ -324,6 +327,9 @@ async function init() {
   });
   document.querySelectorAll('[data-login-promo-naver]').forEach((btn) => {
     btn.addEventListener('click', onNaverLogin);
+  });
+  document.querySelectorAll('[data-login-promo-google]').forEach((btn) => {
+    btn.addEventListener('click', onGoogleLogin);
   });
   document.querySelectorAll('[data-dismiss-promo]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2529,13 +2535,24 @@ function updateLoginPromos(loggedIn) {
 }
 
 function loginProviderText() {
-  return naverLoginEnabled ? '네이버나 카카오' : '카카오';
+  const names = [];
+  if (googleLoginEnabled) names.push('구글');
+  if (naverLoginEnabled) names.push('네이버');
+  if (kakaoLoginEnabled || !names.length) names.push('카카오');
+  return names.length > 1 ? `${names.slice(0, -1).join('·')}나 ${names[names.length - 1]}` : names[0];
 }
 
 function applyNaverLoginVisibility() {
+  if (els.googleLoginBtn) els.googleLoginBtn.hidden = !googleLoginEnabled;
+  document.querySelectorAll('[data-login-promo-google]').forEach((btn) => {
+    btn.hidden = !googleLoginEnabled;
+  });
   if (els.naverLoginBtn) els.naverLoginBtn.hidden = !naverLoginEnabled;
   document.querySelectorAll('[data-login-promo-naver]').forEach((btn) => {
     btn.hidden = !naverLoginEnabled;
+  });
+  document.querySelectorAll('[data-login-promo]').forEach((btn) => {
+    btn.hidden = !kakaoLoginEnabled;
   });
   document.querySelectorAll('[data-login-promo-desc]').forEach((el) => {
     el.textContent = `말투 분석 1회 포함 · ${loginProviderText()}로 바로 시작하세요. 마음에 들면 구독으로 이어갈 수 있어요.`;
@@ -2604,9 +2621,11 @@ async function initAccountUi() {
 
   try {
     const health = await fetchServerHealth();
+    googleLoginEnabled = health?.googleLoginEnabled === true;
     kakaoLoginEnabled = health?.kakaoLoginEnabled !== false;
     naverLoginEnabled = health?.naverLoginEnabled === true;
   } catch (_) {
+    googleLoginEnabled = false;
     kakaoLoginEnabled = true;
     naverLoginEnabled = false;
   }
@@ -2615,8 +2634,8 @@ async function initAccountUi() {
   if (els.kakaoLoginBtn) {
     els.kakaoLoginBtn.hidden = !kakaoLoginEnabled;
   }
-  if (els.accountStatus && !kakaoLoginEnabled) {
-    els.accountStatus.textContent = '카카오 로그인을 잠시 사용할 수 없습니다. 잠시 뒤 다시 열어 주세요.';
+  if (els.accountStatus && !kakaoLoginEnabled && !googleLoginEnabled && !naverLoginEnabled) {
+    els.accountStatus.textContent = '로그인을 잠시 사용할 수 없습니다. 잠시 뒤 다시 열어 주세요.';
   }
 
   await refreshEmailAuthAvailability();
@@ -2693,7 +2712,7 @@ async function renderAccountUi() {
       : session.planName || session.usage?.planName || '무료 체험';
     const accountLabel = session.displayName || session.email || '계정';
     const providerLabel =
-      session.authProvider === 'kakao' ? '카카오' : session.authProvider === 'naver' ? '네이버' : '이메일';
+      { google: '구글', kakao: '카카오', naver: '네이버' }[session.authProvider] || '이메일';
     els.accountSummary.innerHTML = `
       <div><strong>${escapeHtml(accountLabel)}</strong> <span class="muted-sm">(${providerLabel})</span></div>
       <div>${escapeHtml(planLabel)}</div>
@@ -2855,6 +2874,22 @@ async function onKakaoLogin() {
     if (els.accountStatus) els.accountStatus.textContent = err.message || '카카오 로그인에 실패했습니다.';
   } finally {
     if (els.kakaoLoginBtn) els.kakaoLoginBtn.disabled = false;
+  }
+}
+
+async function onGoogleLogin() {
+  if (els.googleLoginBtn) els.googleLoginBtn.disabled = true;
+  if (els.accountStatus) els.accountStatus.textContent = '구글 로그인 창을 열었어요. 새 창에서 로그인을 마쳐 주세요.';
+
+  try {
+    await loginWithGoogle();
+    if (els.accountStatus) els.accountStatus.textContent = '구글 로그인되었습니다.';
+    await renderAccountUi();
+    switchTab('work');
+  } catch (err) {
+    if (els.accountStatus) els.accountStatus.textContent = err.message || '구글 로그인에 실패했습니다.';
+  } finally {
+    if (els.googleLoginBtn) els.googleLoginBtn.disabled = false;
   }
 }
 
