@@ -32,12 +32,13 @@ test('예약 → 시작 → 종료가 시각대로 바뀐다', () => {
 });
 
 test('시작을 비우면 바로, 끄면 꺼진다', () => {
-  saveMaintenanceSettings({ enabled: true, message: '', startAt: null, endAt: null });
-  const on = getMaintenanceState(T);
+  const saved = saveMaintenanceSettings({ enabled: true, message: '', startAt: null, endAt: null });
+  assert.ok(saved.startAt, '시작을 비우면 지금 시각이 들어간다');
+  const on = getMaintenanceState(Date.now() + 1000);
   assert.equal(on.active, true);
   assert.equal(on.notice, 'AI 답글 생성 점검 중입니다.');
   saveMaintenanceSettings({ ...readMaintenanceSettings(), enabled: false });
-  assert.equal(getMaintenanceState(T).active, false);
+  assert.equal(getMaintenanceState(Date.now()).active, false);
 });
 
 test('끝이 시작보다 앞이면 거절', () => {
