@@ -99,6 +99,19 @@
     .mt-pill.scheduled { background: #fff7ed; color: #b45309; }
     .mt-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .mt-actions { display: flex; gap: 8px; }
+    .mt-banner { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 14px; margin-bottom: 16px; border: 1px solid; }
+    .mt-banner .mt-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: currentColor; box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 18%, transparent); }
+    .mt-banner .mt-b-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .mt-banner .mt-b-sub { font-size: 13px; margin-top: 2px; opacity: 0.85; }
+    .mt-banner.off { background: #ecfdf3; border-color: #b7ebcd; color: #067a3a; }
+    .mt-banner.active { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+    .mt-banner.active .mt-dot { animation: mtPulse 1.4s ease-in-out infinite; }
+    .mt-banner.scheduled { background: #fff7ed; border-color: #fcd9a8; color: #b45309; }
+    @keyframes mtPulse { 50% { opacity: 0.35; } }
+    .mt-top { display: none; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; border: 0; white-space: nowrap; flex: none; }
+    .mt-top.active { display: inline-flex; background: #fef2f2; color: #b91c1c; }
+    .mt-top.scheduled { display: inline-flex; background: #fff7ed; color: #b45309; }
+    .mt-top::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .page-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 0 18px; }
     .page-title h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
     .page-title p { margin: 4px 0 0; color: var(--muted); }
@@ -310,6 +323,7 @@
           <button class="tab" type="button" data-admin-tab="maint">점검</button>
         </nav>
         <div class="appbar-actions">
+          <button class="mt-top" id="mtTop" type="button" title="점검 설정 열기"></button>
           <span class="muted" id="updatedAt" style="font-size:12px;"></span>
           <button id="refreshBtn" class="btn sm" type="button">새로고침</button>
           <button id="logoutBtn" class="btn sm ghost" type="button">나가기</button>
@@ -502,6 +516,13 @@
             <p>켜 두면 정해진 시각 동안 AI 답글 생성이 막히고, 확장을 켜면 점검 안내가 뜹니다. 시각은 한국 시간입니다.</p>
           </div>
           <span class="mt-pill" id="mtStatus">꺼짐</span>
+        </div>
+        <div class="mt-banner off" id="mtBanner">
+          <span class="mt-dot"></span>
+          <div>
+            <div class="mt-b-title" id="mtBannerTitle">정상 운영 중</div>
+            <div class="mt-b-sub" id="mtBannerSub">고객이 답글을 만들 수 있습니다.</div>
+          </div>
         </div>
         <div class="card">
           <div class="mt-grid">
@@ -1201,6 +1222,21 @@
       const label = { active: '점검 중', scheduled: '예약됨', ended: '끝남', off: '꺼짐' }[st.status] || '꺼짐';
       pill.textContent = label;
       pill.className = `mt-pill ${st.status === 'active' ? 'active' : st.status === 'scheduled' ? 'scheduled' : ''}`;
+      const kind = st.status === 'active' ? 'active' : st.status === 'scheduled' ? 'scheduled' : 'off';
+      const when = (iso) => (iso ? formatKst(iso).slice(5).replace('-', '/') : '');
+      const range = [when(st.startAt), when(st.endAt)];
+      const banner = {
+        active: ['지금 점검 중', `고객은 답글을 만들 수 없습니다.${st.endAt ? ` ${range[1]}에 자동으로 풀립니다.` : ' 직접 끌 때까지 계속됩니다.'}`],
+        scheduled: ['점검 예약됨', `${range[0]}부터 막힙니다.${st.endAt ? ` ${range[1]}에 풀립니다.` : ''} 지금은 정상입니다.`],
+        off: ['정상 운영 중', '고객이 답글을 만들 수 있습니다.'],
+      }[kind];
+      $('mtBanner').className = `mt-banner ${kind}`;
+      $('mtBannerTitle').textContent = banner[0];
+      $('mtBannerSub').textContent = banner[1];
+      const top = $('mtTop');
+      top.className = `mt-top ${kind === 'off' ? '' : kind}`;
+      top.textContent = kind === 'active' ? '점검 중' : kind === 'scheduled' ? '점검 예약됨' : '';
+      top.title = banner[1];
       $('mtNote').textContent = st.source === 'env'
         ? 'Railway 변수 MAINTENANCE_MESSAGE가 있어서 그 문구로 점검 중입니다. 이 화면으로 끄려면 그 변수를 지워야 합니다.'
         : (s.updatedAt ? `마지막 저장: ${formatKst(s.updatedAt)}` : '');
@@ -1297,6 +1333,7 @@
         loadJourney().catch((err) => showToast(err.message, true));
       });
     });
+    $('mtTop').addEventListener('click', () => setAdminTab('maint'));
     $('mtSaveBtn').addEventListener('click', () => saveMaintenance(true).catch((err) => showToast(err.message, true)));
     $('mtOffBtn').addEventListener('click', () => saveMaintenance(false).catch((err) => showToast(err.message, true)));
     document.querySelectorAll('[data-mt-start]').forEach((btn) => btn.addEventListener('click', () => {
@@ -1320,6 +1357,8 @@
       btn.addEventListener('click', () => { reasonKind = btn.dataset.reason; renderReasons(); });
     });
     try { setAdminTab(sessionStorage.getItem('smartstoreAdminTab') || 'journey'); } catch (_) { setAdminTab('journey'); }
+
+    setInterval(() => { if (getSecret()) loadMaintenance().catch(() => {}); }, 60000);
 
     (async function init() {
       try {
