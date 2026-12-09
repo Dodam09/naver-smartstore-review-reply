@@ -149,7 +149,12 @@ import {
   isKakaoConfigured,
 } from './kakao.js';
 import { aiCostContext, getAiCostReport } from './ai-cost.js';
-import { getMaintenanceMessage, maintenanceGate } from './maintenance.js';
+import {
+  getMaintenanceState,
+  maintenanceGate,
+  readMaintenanceSettings,
+  saveMaintenanceSettings,
+} from './maintenance.js';
 import {
   buildGoogleAuthorizeUrl,
   buildGoogleSuccessUrl,
@@ -568,9 +573,16 @@ app.post('/api/auth/logout', authenticate, (req, res) => {
 
 // 점검 공지 — 로그인 없이 확장이 켜질 때 확인한다.
 app.get('/api/maintenance', (_req, res) => {
-  const message = getMaintenanceMessage();
+  const state = getMaintenanceState();
   res.set('Cache-Control', 'no-store');
-  res.json({ ok: true, maintenance: !!message, message });
+  res.json({
+    ok: true,
+    maintenance: state.active,
+    message: state.active ? state.message : '',
+    notice: state.active ? state.notice : '',
+    startAt: state.startAt,
+    endAt: state.endAt,
+  });
 });
 
 app.get('/api/auth/me', authenticate, (req, res) => {
@@ -997,6 +1009,20 @@ app.get('/api/admin/ai-cost', requireAdmin, (req, res) => {
     res.json({ ok: true, ...getAiCostReport({ days: Number.isFinite(days) ? days : 30 }) });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+// 점검 모드 — 관리자 화면에서 켜기·끄기·예약
+app.get('/api/admin/maintenance', requireAdmin, (_req, res) => {
+  res.json({ ok: true, settings: readMaintenanceSettings(), state: getMaintenanceState() });
+});
+
+app.post('/api/admin/maintenance', requireAdmin, (req, res) => {
+  try {
+    const settings = saveMaintenanceSettings(req.body || {});
+    res.json({ ok: true, settings, state: getMaintenanceState() });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
   }
 });
 

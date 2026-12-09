@@ -88,6 +88,17 @@
     .seg button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
 
     .page { max-width: 1240px; margin: 0 auto; padding: 24px; }
+    .mt-grid { display: grid; gap: 18px; max-width: 560px; }
+    .mt-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .mt-input { width: 100%; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 11px; background: #fff; font: inherit; }
+    .mt-input:focus { outline: 2px solid #bfeccf; border-color: var(--green); }
+    textarea.mt-input { min-height: 72px; resize: vertical; }
+    .mt-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .mt-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #f1f1f3; color: #52525b; }
+    .mt-pill.active { background: #fef2f2; color: #b91c1c; }
+    .mt-pill.scheduled { background: #fff7ed; color: #b45309; }
+    .mt-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .mt-actions { display: flex; gap: 8px; }
     .page-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 0 18px; }
     .page-title h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
     .page-title p { margin: 4px 0 0; color: var(--muted); }
@@ -296,6 +307,7 @@
           <button class="tab" type="button" data-admin-tab="replies">답글 기록</button>
           <button class="tab" type="button" data-admin-tab="orders">결제</button>
           <button class="tab" type="button" data-admin-tab="aicost">AI 비용</button>
+          <button class="tab" type="button" data-admin-tab="maint">점검</button>
         </nav>
         <div class="appbar-actions">
           <span class="muted" id="updatedAt" style="font-size:12px;"></span>
@@ -482,6 +494,50 @@
       </section>
 
       <!-- 결제 -->
+      <!-- 점검 -->
+      <section data-admin-panel="maint" class="hidden">
+        <div class="page-title">
+          <div>
+            <h1>점검</h1>
+            <p>켜 두면 정해진 시각 동안 AI 답글 생성이 막히고, 확장을 켜면 점검 안내가 뜹니다. 시각은 한국 시간입니다.</p>
+          </div>
+          <span class="mt-pill" id="mtStatus">꺼짐</span>
+        </div>
+        <div class="card">
+          <div class="mt-grid">
+            <div>
+              <label class="mt-label" for="mtMessage">안내 문구</label>
+              <textarea id="mtMessage" class="mt-input" maxlength="500" placeholder="AI 답글 생성 점검 중입니다."></textarea>
+            </div>
+            <div>
+              <label class="mt-label" for="mtStart">시작 <span class="muted" style="font-weight:400;">(비우면 바로 시작)</span></label>
+              <input id="mtStart" class="mt-input" type="datetime-local" />
+              <div class="mt-quick">
+                <button class="btn sm" type="button" data-mt-start="0">지금</button>
+                <button class="btn sm" type="button" data-mt-start="10">10분 뒤</button>
+                <button class="btn sm" type="button" data-mt-start="30">30분 뒤</button>
+                <button class="btn sm" type="button" data-mt-start="60">1시간 뒤</button>
+              </div>
+            </div>
+            <div>
+              <label class="mt-label" for="mtEnd">끝 <span class="muted" style="font-weight:400;">(비우면 직접 끌 때까지)</span></label>
+              <input id="mtEnd" class="mt-input" type="datetime-local" />
+              <div class="mt-quick">
+                <button class="btn sm" type="button" data-mt-end="60">시작 1시간 뒤</button>
+                <button class="btn sm" type="button" data-mt-end="180">3시간 뒤</button>
+                <button class="btn sm" type="button" data-mt-end="720">12시간 뒤</button>
+                <button class="btn sm" type="button" data-mt-end="tomorrow10">내일 오전 10시</button>
+              </div>
+            </div>
+            <div class="mt-actions">
+              <button class="btn primary" type="button" id="mtSaveBtn">점검 켜기 · 예약</button>
+              <button class="btn danger" type="button" id="mtOffBtn">점검 끄기</button>
+            </div>
+            <p class="muted" id="mtNote" style="margin:0;font-size:12px;"></p>
+          </div>
+        </div>
+      </section>
+
       <section data-admin-panel="orders" class="hidden">
         <div class="page-title">
           <div>
@@ -1126,8 +1182,46 @@
         (d.byModel || []).map((m) => { const pr = (d.prices || {})[m.model]; return `<tr><td>${escapeHtml(m.model)}</td><td class="num">${m.calls.toLocaleString('ko-KR')}</td><td class="num">${won(m.costKrw)}</td><td class="num muted">${tok(m.promptTokens)}</td><td class="num muted">${tok(m.outputTokens)}</td><td class="num muted">${tok(m.thoughtTokens)}</td><td class="num muted">${pr ? `$${pr.in} / $${pr.out}` : '미등록'}</td></tr>`; }));
     }
 
+    /* ───────── 점검 ───────── */
+    function isoToKstInput(iso) {
+      const t = Date.parse(iso || '');
+      if (!Number.isFinite(t)) return '';
+      return new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 16);
+    }
+    function kstInputToIso(value) {
+      return value ? new Date(`${value}:00+09:00`).toISOString() : null;
+    }
+    function renderMaintenance(d) {
+      const s = d.settings || {};
+      $('mtMessage').value = s.message || '';
+      $('mtStart').value = isoToKstInput(s.startAt);
+      $('mtEnd').value = isoToKstInput(s.endAt);
+      const st = d.state || {};
+      const pill = $('mtStatus');
+      const label = { active: '점검 중', scheduled: '예약됨', ended: '끝남', off: '꺼짐' }[st.status] || '꺼짐';
+      pill.textContent = label;
+      pill.className = `mt-pill ${st.status === 'active' ? 'active' : st.status === 'scheduled' ? 'scheduled' : ''}`;
+      $('mtNote').textContent = st.source === 'env'
+        ? 'Railway 변수 MAINTENANCE_MESSAGE가 있어서 그 문구로 점검 중입니다. 이 화면으로 끄려면 그 변수를 지워야 합니다.'
+        : (s.updatedAt ? `마지막 저장: ${formatKst(s.updatedAt)}` : '');
+    }
+    async function loadMaintenance() {
+      renderMaintenance(await adminApi('/api/admin/maintenance'));
+    }
+    async function saveMaintenance(enabled) {
+      const body = {
+        enabled,
+        message: $('mtMessage').value,
+        startAt: kstInputToIso($('mtStart').value),
+        endAt: kstInputToIso($('mtEnd').value),
+      };
+      const d = await adminApi('/api/admin/maintenance', { method: 'POST', body });
+      renderMaintenance(d);
+      showToast(enabled ? (d.state?.status === 'scheduled' ? '점검을 예약했습니다.' : '점검을 켰습니다.') : '점검을 껐습니다.');
+    }
+
     async function loadAll() {
-      await Promise.all([loadDashboard(), loadJourney(), loadAiCost()]);
+      await Promise.all([loadDashboard(), loadJourney(), loadAiCost(), loadMaintenance()]);
       $('updatedAt').textContent = `${formatKst(new Date().toISOString()).slice(11)} 기준`;
     }
 
@@ -1165,7 +1259,7 @@
     }
 
     function setAdminTab(name) {
-      const tabs = ['journey', 'users', 'replies', 'orders', 'aicost'];
+      const tabs = ['journey', 'users', 'replies', 'orders', 'aicost', 'maint'];
       const next = tabs.includes(name) ? name : 'journey';
       document.querySelectorAll('[data-admin-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.adminTab === next));
       document.querySelectorAll('[data-admin-panel]').forEach((panel) => panel.classList.toggle('hidden', panel.dataset.adminPanel !== next));
@@ -1203,6 +1297,24 @@
         loadJourney().catch((err) => showToast(err.message, true));
       });
     });
+    $('mtSaveBtn').addEventListener('click', () => saveMaintenance(true).catch((err) => showToast(err.message, true)));
+    $('mtOffBtn').addEventListener('click', () => saveMaintenance(false).catch((err) => showToast(err.message, true)));
+    document.querySelectorAll('[data-mt-start]').forEach((btn) => btn.addEventListener('click', () => {
+      const min = Number(btn.dataset.mtStart) || 0;
+      $('mtStart').value = min ? isoToKstInput(new Date(Date.now() + min * 60000).toISOString()) : '';
+    }));
+    document.querySelectorAll('[data-mt-end]').forEach((btn) => btn.addEventListener('click', () => {
+      const v = btn.dataset.mtEnd;
+      if (v === 'tomorrow10') {
+        const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
+        const tomorrow = new Date(Date.UTC(kstNow.getUTCFullYear(), kstNow.getUTCMonth(), kstNow.getUTCDate() + 1, 10, 0));
+        $('mtEnd').value = tomorrow.toISOString().slice(0, 16);
+        return;
+      }
+      const startIso = kstInputToIso($('mtStart').value);
+      const base = startIso ? Date.parse(startIso) : Date.now();
+      $('mtEnd').value = isoToKstInput(new Date(base + Number(v) * 60000).toISOString());
+    }));
     $('resetAnalyticsBtn').addEventListener('click', () => resetAnalytics().catch((err) => showToast(err.message, true)));
     document.querySelectorAll('#reasonSeg button').forEach((btn) => {
       btn.addEventListener('click', () => { reasonKind = btn.dataset.reason; renderReasons(); });
