@@ -275,6 +275,31 @@ test('답글 생성 성공 시에만 사용량이 오른다', async () => {
   assert.equal(usage.replyUsed, 1);
 });
 
+test('점검 모드면 AI 기능을 막고 사용량을 올리지 않는다', async () => {
+  const session = await createSession();
+  let called = 0;
+  setGeminiFetchForTests(async () => {
+    called += 1;
+    return fakeOk('답글');
+  });
+  process.env.MAINTENANCE_MESSAGE = 'AI 답글 생성 점검 중';
+  try {
+    for (const p of ['/api/generate-reply', '/api/analyze-tone', '/api/knowledge/draft-from-inquiries']) {
+      const res = await request(p, { method: 'POST', token: session.token, body: replyBody });
+      assert.equal(res.status, 503, p);
+      assert.equal(res.data.code, 'MAINTENANCE', p);
+      assert.equal(res.data.error, 'AI 답글 생성 점검 중', p);
+    }
+  } finally {
+    delete process.env.MAINTENANCE_MESSAGE;
+  }
+  assert.equal(called, 0);
+  assert.equal(getUsageSummary(session.user.id, 'none', undefined, false).replyUsed, 0);
+
+  const ok = await request('/api/generate-reply', { method: 'POST', token: session.token, body: replyBody });
+  assert.equal(ok.status, 200);
+});
+
 test('빈 답변과 공백 답변은 사용량을 차감하지 않는다', async () => {
   const session = await createSession();
   for (const blank of ['', '   \n\t  ']) {

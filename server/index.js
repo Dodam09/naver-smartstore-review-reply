@@ -149,6 +149,7 @@ import {
   isKakaoConfigured,
 } from './kakao.js';
 import { aiCostContext, getAiCostReport } from './ai-cost.js';
+import { maintenanceGate } from './maintenance.js';
 import {
   buildGoogleAuthorizeUrl,
   buildGoogleSuccessUrl,
@@ -1099,6 +1100,7 @@ app.post('/api/admin/orders/:id/refund', requireAdmin, async (req, res) => {
 
 app.post(
   '/api/analyze-tone',
+  maintenanceGate,
   authenticate,
   aiCostContext((req) => (req.body?.context === 'inquiry' ? 'tone_inquiry' : 'tone_review')),
   async (req, res) => {
@@ -1641,7 +1643,7 @@ function knowledgeErrorStatus(err) {
   return 400;
 }
 
-app.post('/api/knowledge/draft-from-inquiries', authenticate, aiCostContext('knowledge_draft'), async (req, res) => {
+app.post('/api/knowledge/draft-from-inquiries', maintenanceGate, authenticate, aiCostContext('knowledge_draft'), async (req, res) => {
   const signal = attachClientAbort(req, res);
   try {
     if (req.auth.mode === 'user' && !requireUserAuth(req, res)) return;
@@ -1754,6 +1756,7 @@ app.delete(/^\/api\/knowledge\/entries\/(.+)$/, authenticate, (req, res) => {
 
 app.post(
   '/api/generate-reply',
+  maintenanceGate,
   authenticate,
   aiCostContext((req) => (req.body?.channel === 'inquiry' ? 'reply_inquiry' : 'reply_review')),
   async (req, res) => {
