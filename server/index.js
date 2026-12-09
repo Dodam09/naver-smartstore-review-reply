@@ -149,7 +149,7 @@ import {
   isKakaoConfigured,
 } from './kakao.js';
 import { aiCostContext, getAiCostReport } from './ai-cost.js';
-import { maintenanceGate } from './maintenance.js';
+import { getMaintenanceMessage, maintenanceGate } from './maintenance.js';
 import {
   buildGoogleAuthorizeUrl,
   buildGoogleSuccessUrl,
@@ -564,6 +564,13 @@ app.post('/api/auth/logout', authenticate, (req, res) => {
     logoutUser(req.auth.token);
   }
   res.json({ ok: true });
+});
+
+// 점검 공지 — 로그인 없이 확장이 켜질 때 확인한다.
+app.get('/api/maintenance', (_req, res) => {
+  const message = getMaintenanceMessage();
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, maintenance: !!message, message });
 });
 
 app.get('/api/auth/me', authenticate, (req, res) => {

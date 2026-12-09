@@ -296,6 +296,18 @@ test('점검 모드면 AI 기능을 막고 사용량을 올리지 않는다', as
   assert.equal(called, 0);
   assert.equal(getUsageSummary(session.user.id, 'none', undefined, false).replyUsed, 0);
 
+  const off = await request('/api/maintenance');
+  assert.equal(off.status, 200);
+  assert.equal(off.data.maintenance, false);
+  process.env.MAINTENANCE_MESSAGE = 'AI 답글 생성 점검 중';
+  try {
+    const on = await request('/api/maintenance');
+    assert.equal(on.data.maintenance, true);
+    assert.equal(on.data.message, 'AI 답글 생성 점검 중');
+  } finally {
+    delete process.env.MAINTENANCE_MESSAGE;
+  }
+
   const ok = await request('/api/generate-reply', { method: 'POST', token: session.token, body: replyBody });
   assert.equal(ok.status, 200);
 });
