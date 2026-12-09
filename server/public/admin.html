@@ -1253,6 +1253,10 @@
       };
       const d = await adminApi('/api/admin/maintenance', { method: 'POST', body });
       renderMaintenance(d);
+      if (d.state?.source === 'env') {
+        showToast('저장했지만 Railway 변수 MAINTENANCE_MESSAGE 때문에 계속 점검 중입니다. 그 변수를 지워 주세요.', true);
+        return;
+      }
       showToast(enabled ? (d.state?.status === 'scheduled' ? '점검을 예약했습니다.' : '점검을 켰습니다.') : '점검을 껐습니다.');
     }
 
