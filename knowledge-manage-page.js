@@ -60,14 +60,37 @@
     el.textContent = msg;
     el.classList.add('show');
     el.classList.toggle('error', !!isError);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // 버튼 바로 아래에 보이는 「저장했어요」 같은 한 줄
+  function setInline(id, text, isError) {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('error', !!isError);
+  }
+
+  const SAVED_TEXT = '✓ 저장했어요. 다음 답변부터 AI가 이 내용을 써요.';
   const PRODUCT_FIELD_IDS = ['kbProductName', 'kbDetail', 'kbSpecs', 'kbUsage', 'kbOptions', 'kbCautions', 'kbExtra'];
+  const MORE_FIELD_IDS = ['kbSpecs', 'kbUsage', 'kbOptions', 'kbCautions', 'kbExtra'];
+  const POLICY_FIELD_IDS = ['policyShipping', 'policyExchange', 'policyRefund', 'policyCs'];
+
+  function showView(name) {
+    const products = name === 'products';
+    if ($('viewPolicy')) $('viewPolicy').hidden = products;
+    if ($('viewProducts')) $('viewProducts').hidden = !products;
+    setPageStatus('');
+    window.scrollTo({ top: 0 });
+  }
+
+  function showEditor(on) {
+    if ($('productEditor')) $('productEditor').hidden = !on;
+    if (on && $('knowledgeDetailCard')) $('knowledgeDetailCard').hidden = true;
+  }
 
   function setFormTitle(name) {
     const el = $('kbFormTitle');
-    if (el) el.textContent = name ? `상품 정보 고치기 · ${name}` : '새 상품 정보';
+    if (el) el.textContent = name ? `${name}` : '새 상품';
   }
 
   function startNewProduct() {
@@ -76,8 +99,12 @@
       if (el) el.value = '';
     });
     document.querySelectorAll('.kb-product-card.active').forEach((el) => el.classList.remove('active'));
+    if ($('kbMore')) $('kbMore').open = false;
     setFormTitle('');
     setPageStatus('');
+    setInline('kbStatus', '');
+    showEditor(true);
+    $('productEditor')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('kbProductNo')?.focus();
   }
 
@@ -101,11 +128,13 @@
     const no = String(productNo || '').trim();
     if (!no) return;
     if ($('kbProductNo')) $('kbProductNo').value = no;
+    showEditor(true);
+    setInline('kbStatus', '');
     await loadProductKnowledgeToForm();
+    $('productEditor')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   async function saveProductKnowledgeFromForm() {
-    const status = $('kbStatus');
     const btn = $('kbSaveBtn');
     if (btn?.disabled) return;
     try {
@@ -113,8 +142,8 @@
       const productNo = String($('kbProductNo')?.value || '').trim();
       if (!productNo) throw new Error('상품번호를 입력하세요.');
       if (btn) btn.disabled = true;
-      setPageStatus('저장 중…');
-      if (status) status.textContent = '저장 중…';
+      setPageStatus('');
+      setInline('kbStatus', '저장 중…');
       const data = await fetchAuthApi('/api/product-knowledge', {
         method: 'POST',
         body: {
@@ -132,15 +161,12 @@
         },
       });
       const savedName = data.item?.productName || $('kbProductName')?.value || '';
-      const okMsg = `저장했어요 · ${savedName || `상품 #${data.item?.productNo || productNo}`}`;
-      if (status) status.textContent = okMsg;
-      setPageStatus(okMsg);
+      setInline('kbStatus', SAVED_TEXT);
       setFormTitle(savedName || productNo);
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
       const msg = String(err?.message || err).slice(0, 240);
-      if (status) status.textContent = msg;
-      setPageStatus(msg, true);
+      setInline('kbStatus', msg, true);
       throw err;
     } finally {
       if (btn) btn.disabled = false;
@@ -148,7 +174,6 @@
   }
 
   async function loadProductKnowledgeToForm() {
-    const status = $('kbStatus');
     try {
       const productNo = String($('kbProductNo')?.value || '').trim();
       if (!productNo) throw new Error('상품번호를 입력하세요.');
@@ -163,17 +188,17 @@
       if ($('kbOptions')) $('kbOptions').value = item.optionsCompat || '';
       if ($('kbCautions')) $('kbCautions').value = item.cautions || '';
       if ($('kbExtra')) $('kbExtra').value = item.extra || '';
-      if (status) status.textContent = '불러왔어요';
+      setInline('kbStatus', '');
       setFormTitle(item.productName || productNo);
-      setPageStatus(`불러왔어요 · ${item.productName || `상품 #${productNo}`} · 고친 뒤 [상품 정보 저장]을 누르세요.`);
+      if ($('kbMore')) {
+        $('kbMore').open = MORE_FIELD_IDS.some((id) => String($(id)?.value || '').trim());
+      }
     } catch (err) {
-      if (status) status.textContent = err.message || String(err);
-      setPageStatus(err.message || String(err), true);
+      setInline('kbStatus', err.message || String(err), true);
     }
   }
 
   async function deleteProductKnowledgeFromForm() {
-    const status = $('kbStatus');
     try {
       const productNo = String($('kbProductNo')?.value || '').trim();
       if (!productNo) throw new Error('상품번호를 입력하세요.');
@@ -184,22 +209,21 @@
       );
       if (!data?.deleted) throw new Error('삭제할 상품 정보가 없어요.');
       startNewProduct();
-      if (status) status.textContent = `삭제했어요 · ${productNo}`;
-      setPageStatus(`삭제했어요 · 상품 #${productNo}`);
+      showEditor(false);
+      setPageStatus(`✓ 삭제했어요. 이제 이 상품 정보는 답변에 쓰지 않아요.`);
+      window.scrollTo({ top: 0 });
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
-      if (status) status.textContent = err.message || String(err);
-      setPageStatus(err.message || String(err), true);
+      setInline('kbStatus', err.message || String(err), true);
     }
   }
 
   async function saveStorePoliciesFromForm() {
-    const status = $('kbStatus');
     const btn = $('policySaveBtn');
     if (btn?.disabled) return;
     try {
       if (btn) btn.disabled = true;
-      if (status) status.textContent = '정책 저장 중…';
+      setInline('policySaved', '저장 중…');
       await fetchAuthApi('/api/store-policies', {
         method: 'PUT',
         body: {
@@ -212,12 +236,10 @@
           trustStatus: 'approved',
         },
       });
-      if (status) status.textContent = '배송·교환·환불 정책을 저장했어요.';
-      setPageStatus('배송·교환·환불 정책을 저장했어요.');
+      setInline('policySaved', SAVED_TEXT);
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
-      if (status) status.textContent = err.message || String(err);
-      setPageStatus(err.message || String(err), true);
+      setInline('policySaved', err.message || String(err), true);
       throw err;
     } finally {
       if (btn) btn.disabled = false;
@@ -269,9 +291,16 @@
       seedBtn.addEventListener('click', () => void seedAmilyExampleKnowledge());
     }
     $('kbNewBtn')?.addEventListener('click', startNewProduct);
-    $('pageRefreshBtn')?.addEventListener('click', () => {
-      if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
-      void loadStorePoliciesToForm();
+    $('goProductsBtn')?.addEventListener('click', () => showView('products'));
+    $('backPolicyBtn')?.addEventListener('click', () => showView('policy'));
+    // 고치기 시작하면 「저장했어요」를 지워서, 저장 안 된 상태를 저장됐다고 보이지 않게 한다
+    POLICY_FIELD_IDS.forEach((id) => $(id)?.addEventListener('input', () => setInline('policySaved', '')));
+    ['kbProductNo', ...PRODUCT_FIELD_IDS].forEach((id) =>
+      $(id)?.addEventListener('input', () => setInline('kbStatus', ''))
+    );
+    // 확인이 필요한 질문 등을 누르면 상품 입력칸은 닫는다
+    $('knowledgeEntryList')?.addEventListener('click', (ev) => {
+      if (ev.target.closest?.('[data-entry-id]')) showEditor(false);
     });
     $('pageCloseBtn')?.addEventListener('click', () => window.close());
     void refreshAuthBanner();
