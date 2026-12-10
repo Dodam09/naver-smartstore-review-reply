@@ -1890,3 +1890,34 @@ test('사용량이 없는 신규 계정은 주기를 만들지 않는다', () =>
   assert.equal(getUsageRow(session.id, 'cycle:1'), undefined);
   assert.equal(getUsageSummary(session.id, 'none', undefined, false).replyLimit, 10);
 });
+
+test('지난 답변 채우기: 30개씩 나눠 보내고, 처음 30개 뒤로 30개마다 1회 차감', async () => {
+  const session = await createSession();
+  let called = 0;
+  setGeminiFetchForTests(async () => {
+    called += 1;
+    return fakeOk(JSON.stringify({ products: [], policies: { shipping: `줄 ${called}` }, warnings: [] }));
+  });
+  const make = (n) => Array.from({ length: n }, (_, i) => ({ question: `질문 ${i}`, answer: `답변입니다 번호 ${i}` }));
+  const path = '/api/knowledge/draft-from-inquiries';
+
+  const big = await request(path, { method: 'POST', token: session.token, body: { pairs: make(65) } });
+  assert.equal(big.status, 200);
+  assert.equal(called, 3);
+  assert.equal(big.data.charged, 2);
+  assert.equal(big.data.draft.policies.shipping, '줄 1\n줄 2\n줄 3');
+  assert.equal(getUsageSummary(session.user.id, 'none', undefined, false).replyUsed, 2);
+
+  const small = await request(path, { method: 'POST', token: session.token, body: { pairs: make(20) } });
+  assert.equal(small.status, 200);
+  assert.equal(small.data.charged, 0);
+  assert.equal(getUsageSummary(session.user.id, 'none', undefined, false).replyUsed, 2);
+
+  // 남은 횟수가 모자라면 AI를 부르기 전에 거절하고 차감하지 않는다
+  for (let i = 0; i < 7; i += 1) recordUsage(session.user.id, 'reply', 'review', undefined, false);
+  const before = called;
+  const denied = await request(path, { method: 'POST', token: session.token, body: { pairs: make(65) } });
+  assert.equal(denied.status, 429);
+  assert.equal(called, before);
+  assert.equal(getUsageSummary(session.user.id, 'none', undefined, false).replyUsed, 9);
+});

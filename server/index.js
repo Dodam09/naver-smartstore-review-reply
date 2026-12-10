@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { filterDatedPolicyLines, filterDatedProductLines } from './policy-dates.js';
+import { KNOWLEDGE_PAIRS_MAX, knowledgeDraftCharge, chunkPairs, mergeKnowledgeDrafts } from './knowledge-batch.js';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1682,7 +1683,7 @@ app.post('/api/knowledge/draft-from-inquiries', maintenanceGate, authenticate, a
   try {
     if (req.auth.mode === 'user' && !requireUserAuth(req, res)) return;
 
-    const pairs = normalizeInquiryPairs(req.body?.pairs);
+    const pairs = normalizeInquiryPairs(req.body?.pairs, KNOWLEDGE_PAIRS_MAX);
     if (pairs.length < 2) {
       res.status(400).json({
         ok: false,
@@ -1691,17 +1692,44 @@ app.post('/api/knowledge/draft-from-inquiries', maintenanceGate, authenticate, a
       return;
     }
 
+    // 처음 30개는 무료, 그 뒤로 30개마다 답글 1회. 남은 횟수가 모자라면 AI를 부르기 전에 멈춘다
+    const charge = req.auth.mode === 'user' ? knowledgeDraftCharge(pairs.length) : 0;
+    if (charge > 0) {
+      const usage = getUsageSummary(
+        req.auth.user.id,
+        req.auth.user.planId,
+        undefined,
+        isReqSubscriptionActive(req)
+      );
+      const left = Math.max(0, usage.replyLimit - usage.replyUsed);
+      if (left < charge) {
+        throw new UsageLimitError(
+          `답변 ${pairs.length}개를 쓰려면 답글 ${charge}회가 필요한데 남은 횟수가 ${left}회예요. 개수를 줄여 주세요 (30개까지는 무료).`,
+          usage
+        );
+      }
+    }
+
     // 모델은 서버 설정(GEMINI_MODEL)만 쓴다. 확장이 보낸 값은 무시(비싼 모델 지정 방지).
     const model = undefined;
-    const prompt = buildInquiryKnowledgeDraftPrompt(pairs);
-    let raw = await generateText(prompt, { model, temperature: 0.1, signal });
-    let draft = parseInquiryKnowledgeDraft(raw);
-    if (draft.parseFailed) {
-      raw = await generateText(
-        `${prompt}\n\n이전 출력이 올바른 JSON이 아닙니다. 스키마에 맞는 JSON 객체만 다시 출력하세요.`,
-        { model, temperature: 0.05, signal }
-      );
-      draft = parseInquiryKnowledgeDraft(raw);
+    const drafts = [];
+    for (const chunk of chunkPairs(pairs)) {
+      const prompt = buildInquiryKnowledgeDraftPrompt(chunk);
+      let raw = await generateText(prompt, { model, temperature: 0.1, signal });
+      let part = parseInquiryKnowledgeDraft(raw);
+      if (part.parseFailed) {
+        raw = await generateText(
+          `${prompt}\n\n이전 출력이 올바른 JSON이 아닙니다. 스키마에 맞는 JSON 객체만 다시 출력하세요.`,
+          { model, temperature: 0.05, signal }
+        );
+        part = parseInquiryKnowledgeDraft(raw);
+      }
+      drafts.push(part);
+    }
+    const draft = drafts.length === 1 ? drafts[0] : mergeKnowledgeDrafts(drafts);
+
+    for (let i = 0; i < charge; i += 1) {
+      recordUsage(req.auth.user.id, 'reply', 'knowledge', undefined, isReqSubscriptionActive(req));
     }
 
     res.json({
@@ -1712,6 +1740,7 @@ app.post('/api/knowledge/draft-from-inquiries', maintenanceGate, authenticate, a
         warnings: draft.warnings,
       },
       sampleCount: pairs.length,
+      charged: charge,
       parseFailed: !!draft.parseFailed,
     });
   } catch (err) {

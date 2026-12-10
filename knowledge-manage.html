@@ -335,6 +335,14 @@
     .pick-q { font-weight: 700; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
     .pick-a { margin-top: 6px; color: var(--ss-ink-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
     .pick-p { margin-top: 4px; color: var(--ss-faint); font-size: 12px; }
+    .pick-more {
+      height: 48px; border: 1px dashed var(--ss-line-strong); border-radius: var(--ss-radius);
+      background: var(--ss-surface); color: var(--ss-ink-2); font-weight: 700; font-size: 15px;
+    }
+    .pick-more:hover:not(:disabled) { background: var(--ss-surface-2); }
+    .pick-end { margin: 6px 0; text-align: center; color: var(--ss-muted); font-size: 14px; }
+    .auto-cost { display: block; margin-top: 6px; color: var(--ss-muted); font-size: 13px; font-weight: 600; }
+    .auto-cost.paid { color: #a16207; }
     .auto-msg { margin: 10px 0 0; padding: 12px 14px; border-radius: var(--ss-radius); background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 14px; font-weight: 600; line-height: 1.5; white-space: pre-wrap; }
     .auto-msg.ok { background: var(--ss-green-soft); color: var(--ss-green-strong); }
     textarea.ai-filled, input.ai-filled { background: #fffbeb; border-color: var(--ss-warn-line); }
@@ -414,8 +422,9 @@
           <div class="auto-row">
             <button type="button" class="auto-btn" id="autofillBtn">✨ 최근 답변으로 자동 채우기</button>
             <label class="auto-count" for="autofillCount">최근
-              <input id="autofillCount" type="number" min="2" max="30" step="1" value="20" />개</label>
+              <input id="autofillCount" type="number" min="2" max="200" step="1" value="20" />개</label>
           </div>
+          <span class="auto-cost" id="autofillCost" aria-live="polite"></span>
           <button type="button" class="auto-btn sub" id="pickBtn">☑ 지난 답변에서 골라서 채우기</button>
         </div>
         <p class="auto-msg" id="autofillMsg" hidden></p>
@@ -426,7 +435,7 @@
               <span id="pickCount">0개 선택 · 최대 30개</span>
             </div>
             <div class="pick-tools">
-              <button type="button" class="text-btn" id="pickAllBtn">위에서부터 30개 선택</button>
+              <button type="button" class="text-btn" id="pickAllBtn">불러온 것 모두 선택</button>
               <button type="button" class="text-btn" id="pickNoneBtn">모두 해제</button>
             </div>
           </div></div>

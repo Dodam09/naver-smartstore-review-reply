@@ -448,7 +448,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'KNOWLEDGE_LIST_PAST_ANSWERS_JOB') {
-    runKnowledgeListPastAnswersJob()
+    runKnowledgeListPastAnswersJob(message.payload || {})
       .then((result) => sendResponse({ ok: true, ...result }))
       .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
     return true;
@@ -1101,11 +1101,16 @@ async function analyzeToneSamples(payload) {
   );
 }
 
-/** 판매자센터의 답변 완료 문의를 읽기만 한다(등록 없음). 서버 초안은 최대 30개까지 쓴다. */
-const KNOWLEDGE_PAIR_MAX = 30;
+/** 판매자센터의 답변 완료 문의를 읽기만 한다(등록 없음). 서버는 30개씩 나눠 AI에 보낸다(30개 넘으면 차감). */
+const KNOWLEDGE_PAIR_MAX = 200;
+const KNOWLEDGE_PAGE_SIZE = 30;
+
+// 고르기 화면의 [더 불러오기]가 처음부터 다시 읽지 않도록 잠깐 기억해 둔다
+let pastPairsCache = { at: 0, pairs: [], exhausted: false };
+const PAST_PAIRS_CACHE_MS = 10 * 60 * 1000;
 
 async function collectPastInquiryPairs(limit) {
-  const want = Math.max(2, Math.min(Number(limit) || KNOWLEDGE_PAIR_MAX, 60));
+  const want = Math.max(2, Math.min(Number(limit) || KNOWLEDGE_PAIR_MAX, KNOWLEDGE_PAIR_MAX));
   const days = 365;
   const fetched = await relayInquiryTabMessage(
     'FETCH_INQUIRY_REPLY_CATALOG',
@@ -1130,12 +1135,13 @@ ${answer.slice(0, 60)}`;
     });
     if (pairs.length >= want) break;
   }
+  pastPairsCache = { at: Date.now(), pairs: pairs.slice(), exhausted: pairs.length < want };
   return pairs;
 }
 
 /** 자동: 최근 답변 N개로 상품·정책 초안. 저장은 하지 않는다. */
 async function runKnowledgeAutofillFromSellerJob(payload) {
-  const count = Math.max(2, Math.min(Number(payload.count) || KNOWLEDGE_PAIR_MAX, KNOWLEDGE_PAIR_MAX));
+  const count = Math.max(2, Math.min(Number(payload.count) || 20, KNOWLEDGE_PAIR_MAX));
   let pairs = payload.pairs;
   if (!Array.isArray(pairs) || !pairs.length) pairs = await collectPastInquiryPairs(count);
   pairs = pairs.slice(0, KNOWLEDGE_PAIR_MAX);
@@ -1147,10 +1153,18 @@ async function runKnowledgeAutofillFromSellerJob(payload) {
   return draftKnowledgeFromInquiries({ pairs, apiKey: payload.apiKey || '' });
 }
 
-/** 고르기: 지난 답변 목록만 돌려준다(AI 사용 없음). */
-async function runKnowledgeListPastAnswersJob() {
-  const pairs = await collectPastInquiryPairs(60);
-  return { pairs };
+/** 고르기: 지난 답변을 30개씩 돌려준다(AI 사용 없음). offset부터 30개, 더 있으면 hasMore. */
+async function runKnowledgeListPastAnswersJob(payload) {
+  const offset = Math.max(0, Math.floor(Number(payload?.offset) || 0));
+  const need = Math.min(offset + KNOWLEDGE_PAGE_SIZE, KNOWLEDGE_PAIR_MAX);
+  const fresh = Date.now() - pastPairsCache.at < PAST_PAIRS_CACHE_MS;
+  let all = fresh && offset > 0 ? pastPairsCache.pairs : [];
+  if (!fresh || offset === 0 || (all.length < need && !pastPairsCache.exhausted)) {
+    all = await collectPastInquiryPairs(need);
+  }
+  const pairs = all.slice(offset, need);
+  const hasMore = need < KNOWLEDGE_PAIR_MAX && all.length >= need && !pastPairsCache.exhausted;
+  return { pairs, offset, hasMore };
 }
 
 async function draftKnowledgeFromInquiries(payload) {

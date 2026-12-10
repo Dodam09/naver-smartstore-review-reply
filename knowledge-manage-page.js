@@ -664,6 +664,7 @@
     else lines.push('정책으로 채울 내용을 찾지 못했어요.');
     if (kept) lines.push(`이미 적은 칸 ${kept}개는 그대로 뒀어요.`);
     if (productDrafts.length) lines.push(`상품 정보 ${productDrafts.length}개도 찾았어요. 위쪽 [상품별 정보]에서 확인하세요.`);
+    if (res.charged) lines.push(`답글 ${res.charged}회를 썼어요.`);
     setAutofillMsg(lines.join('\n'), !!filled);
     setInline('policySaved', '');
   }
@@ -673,11 +674,37 @@
     document.body.classList.toggle('picking', open);
   }
 
+  // 처음 30개는 무료, 그 뒤로 30개마다 답글 1회 (서버와 같은 계산)
+  const FREE_PAIRS = 30;
+  const PAIRS_MAX = 200;
+  function chargeFor(n) {
+    return Math.max(0, Math.ceil((n - FREE_PAIRS) / FREE_PAIRS));
+  }
+  function costText(n) {
+    const c = chargeFor(n);
+    return c ? `답글 ${c}회 차감 (30개까지 무료)` : '무료 (30개까지)';
+  }
+  // 차감이 있으면 누르기 전에 한 번 묻는다
+  function confirmCharge(n) {
+    const c = chargeFor(n);
+    if (!c) return true;
+    return window.confirm(`답변 ${n}개를 쓰면 답글 ${c}회가 차감돼요. 계속할까요?`);
+  }
+
+  function updateAutofillCost() {
+    const el = $('autofillCost');
+    if (!el) return;
+    const n = Math.max(2, Math.min(Math.round(Number($('autofillCount')?.value) || 20), PAIRS_MAX));
+    el.textContent = costText(n);
+    el.classList.toggle('paid', chargeFor(n) > 0);
+  }
+
   function readCount() {
     const el = $('autofillCount');
     let n = Math.round(Number(el?.value) || 20);
-    n = Math.max(2, Math.min(n, 30));
+    n = Math.max(2, Math.min(n, PAIRS_MAX));
     if (el) el.value = String(n);
+    updateAutofillCost();
     return n;
   }
 
@@ -685,6 +712,7 @@
     if ($('autofillBtn')?.disabled) return;
     if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
     const count = readCount();
+    if (!confirmCharge(count)) return;
     setAutoBusy(true);
     setPickerOpen(false);
     setAutofillMsg(`판매자센터에서 최근 답변 ${count}개를 읽고 있어요. 1~2분 걸릴 수 있어요…`);
@@ -698,8 +726,10 @@
   }
 
   // ── 골라서 채우기 ──
-  const PICK_MAX = 30;
+  const PICK_MAX = PAIRS_MAX;
   let pickPairs = [];
+  let pickHasMore = false;
+  let pickLoadingMore = false;
 
   function pickedBoxes() {
     return [...document.querySelectorAll('#pickList input[type="checkbox"]:checked')];
@@ -710,31 +740,87 @@
 
   function updatePickState() {
     const n = pickedCount();
-    if ($('pickCount')) $('pickCount').textContent = `${n}개 선택 · 최대 ${PICK_MAX}개`;
+    if ($('pickCount')) {
+      $('pickCount').textContent = `${pickPairs.length}개 불러옴 · ${n}개 선택 · ${costText(Math.max(n, 2))}`;
+    }
     document.querySelectorAll('#pickList input[type="checkbox"]').forEach((box) => {
       box.disabled = !box.checked && n >= PICK_MAX;
     });
     if ($('pickApplyBtn')) {
       $('pickApplyBtn').disabled = n < 2;
-      $('pickApplyBtn').textContent = n ? `선택한 답변 ${n}개로 채우기` : '선택한 답변으로 채우기';
+      const c = chargeFor(n);
+      $('pickApplyBtn').textContent = n
+        ? `선택한 답변 ${n}개로 채우기${c ? ` · 답글 ${c}회` : ''}`
+        : '선택한 답변으로 채우기';
     }
   }
 
-  function renderPickList() {
-    const list = $('pickList');
-    if (!list) return;
-    list.innerHTML = pickPairs
-      .map((p, i) => `<label class="pick-item">
+  function pickItemHtml(p, i) {
+    return `<label class="pick-item">
           <input type="checkbox" data-pick="${i}" />
           <span>
             <div class="pick-q">Q. ${escapeText(p.question)}</div>
             <div class="pick-a">A. ${escapeText(p.answer)}</div>
             ${p.productName ? `<div class="pick-p">${escapeText(p.productName)}</div>` : ''}
           </span>
-        </label>`)
-      .join('');
-    list.querySelectorAll('input[type="checkbox"]').forEach((box) => box.addEventListener('change', updatePickState));
+        </label>`;
+  }
+
+  // 목록 맨 아래: [더 불러오기] 또는 「더 없어요」
+  function renderPickFoot() {
+    const list = $('pickList');
+    list.querySelector('.pick-foot')?.remove();
+    const foot = document.createElement('div');
+    foot.className = 'pick-foot';
+    if (pickHasMore) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pick-more';
+      btn.id = 'pickMoreBtn';
+      btn.style.width = '100%';
+      btn.textContent = pickLoadingMore ? '불러오는 중…' : '더 불러오기 (이전 답변 30개)';
+      btn.disabled = pickLoadingMore;
+      btn.addEventListener('click', () => void loadMorePicks());
+      foot.append(btn);
+    } else {
+      const end = document.createElement('p');
+      end.className = 'pick-end';
+      end.textContent = pickPairs.length >= PICK_MAX ? `최대 ${PICK_MAX}개까지 불러왔어요.` : '더 없어요.';
+      foot.append(end);
+    }
+    list.append(foot);
+  }
+
+  // from번째부터 새로 붙인다 (이미 고른 것은 그대로)
+  function renderPickList(from = 0) {
+    const list = $('pickList');
+    if (!list) return;
+    if (from === 0) list.textContent = '';
+    list.querySelector('.pick-foot')?.remove();
+    list.insertAdjacentHTML('beforeend', pickPairs.slice(from).map((p, j) => pickItemHtml(p, from + j)).join(''));
+    list.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+      if (Number(box.getAttribute('data-pick')) >= from) box.addEventListener('change', updatePickState);
+    });
+    renderPickFoot();
     updatePickState();
+  }
+
+  async function loadMorePicks() {
+    if (pickLoadingMore || !pickHasMore) return;
+    pickLoadingMore = true;
+    renderPickFoot();
+    try {
+      const res = await sendJob('KNOWLEDGE_LIST_PAST_ANSWERS_JOB', { offset: pickPairs.length });
+      const from = pickPairs.length;
+      pickPairs = pickPairs.concat(Array.isArray(res.pairs) ? res.pairs : []);
+      pickHasMore = !!res.hasMore && pickPairs.length > from;
+      pickLoadingMore = false;
+      renderPickList(from);
+    } catch (err) {
+      pickLoadingMore = false;
+      renderPickFoot();
+      if ($('pickCount')) $('pickCount').textContent = friendlyError(err);
+    }
   }
 
   async function openPicker() {
@@ -743,8 +829,9 @@
     setAutoBusy(true);
     setAutofillMsg('판매자센터에서 지난 답변을 불러오고 있어요. 1~2분 걸릴 수 있어요…');
     try {
-      const res = await sendJob('KNOWLEDGE_LIST_PAST_ANSWERS_JOB');
+      const res = await sendJob('KNOWLEDGE_LIST_PAST_ANSWERS_JOB', { offset: 0 });
       pickPairs = Array.isArray(res.pairs) ? res.pairs : [];
+      pickHasMore = !!res.hasMore;
       if (!pickPairs.length) throw new Error('답변한 문의를 찾지 못했어요.');
       setAutofillMsg('');
       renderPickList();
@@ -759,6 +846,7 @@
   async function applyPicked() {
     const chosen = pickedBoxes().map((box) => pickPairs[Number(box.getAttribute('data-pick'))]).filter(Boolean);
     if (chosen.length < 2) return;
+    if (!confirmCharge(chosen.length)) return;
     setAutoBusy(true);
     setAutofillMsg(`고른 답변 ${chosen.length}개로 채우고 있어요…`);
     try {
@@ -840,6 +928,8 @@
       updatePickState();
     });
     $('autofillCount')?.addEventListener('change', readCount);
+    $('autofillCount')?.addEventListener('input', updateAutofillCost);
+    updateAutofillCost();
     // 고치기 시작하면 「저장했어요」를 지워서, 저장 안 된 상태를 저장됐다고 보이지 않게 한다
     POLICY_FIELD_IDS.forEach((id) => $(id)?.addEventListener('input', () => setInline('policySaved', '')));
     ['kbProductNo', ...PRODUCT_FIELD_IDS].forEach((id) =>
