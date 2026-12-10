@@ -447,6 +447,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'KNOWLEDGE_LIST_PAST_ANSWERS_JOB') {
+    runKnowledgeListPastAnswersJob()
+      .then((result) => sendResponse({ ok: true, ...result }))
+      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
+    return true;
+  }
+
   if (message.type === 'KNOWLEDGE_AUTOFILL_FROM_SELLER_JOB') {
     runKnowledgeAutofillFromSellerJob(message.payload || {})
       .then((result) => sendResponse({ ok: true, ...result }))
@@ -1094,12 +1101,15 @@ async function analyzeToneSamples(payload) {
   );
 }
 
-/** 판매자센터의 답변 완료 문의를 읽어(읽기만, 등록 없음) 상품·정책 초안을 만든다. 저장은 하지 않는다. */
-async function runKnowledgeAutofillFromSellerJob(payload) {
-  const days = clampLookupDays(payload.days, { min: 0, max: 730, fallback: 365 });
+/** 판매자센터의 답변 완료 문의를 읽기만 한다(등록 없음). 서버 초안은 최대 30개까지 쓴다. */
+const KNOWLEDGE_PAIR_MAX = 30;
+
+async function collectPastInquiryPairs(limit) {
+  const want = Math.max(2, Math.min(Number(limit) || KNOWLEDGE_PAIR_MAX, 60));
+  const days = 365;
   const fetched = await relayInquiryTabMessage(
     'FETCH_INQUIRY_REPLY_CATALOG',
-    { days, maxItems: 60, enoughAnswers: 30 },
+    { days, maxItems: Math.max(want, 30), enoughAnswers: want },
     resolveCatalogTimeoutMs(days)
   );
   const seen = new Set();
@@ -1118,14 +1128,29 @@ ${answer.slice(0, 60)}`;
       productNo: item.productNo || '',
       productName: item.product || item.productName || '',
     });
-    if (pairs.length >= 30) break;
+    if (pairs.length >= want) break;
   }
+  return pairs;
+}
+
+/** 자동: 최근 답변 N개로 상품·정책 초안. 저장은 하지 않는다. */
+async function runKnowledgeAutofillFromSellerJob(payload) {
+  const count = Math.max(2, Math.min(Number(payload.count) || KNOWLEDGE_PAIR_MAX, KNOWLEDGE_PAIR_MAX));
+  let pairs = payload.pairs;
+  if (!Array.isArray(pairs) || !pairs.length) pairs = await collectPastInquiryPairs(count);
+  pairs = pairs.slice(0, KNOWLEDGE_PAIR_MAX);
   if (pairs.length < 2) {
     throw new Error(
-      `답변한 문의를 ${pairs.length}개만 찾았어요. 자동으로 채우려면 2개 이상 필요해요.`
+      `답변한 문의를 ${pairs.length}개만 찾았어요. 채우려면 2개 이상 필요해요.`
     );
   }
   return draftKnowledgeFromInquiries({ pairs, apiKey: payload.apiKey || '' });
+}
+
+/** 고르기: 지난 답변 목록만 돌려준다(AI 사용 없음). */
+async function runKnowledgeListPastAnswersJob() {
+  const pairs = await collectPastInquiryPairs(60);
+  return { pairs };
 }
 
 async function draftKnowledgeFromInquiries(payload) {

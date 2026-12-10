@@ -176,6 +176,31 @@
       font-size: 15px; font-weight: 700;
     }
     .auto-btn:hover:not(:disabled) { background: var(--ss-green-soft); }
+    .auto-box { display: grid; gap: 8px; }
+    .auto-row { display: flex; gap: 8px; align-items: stretch; }
+    .auto-row .auto-btn { flex: 1; margin: 0; }
+    .auto-count {
+      display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: var(--ss-radius);
+      background: var(--ss-fill); color: var(--ss-ink-2); font-size: 14px; font-weight: 600; white-space: nowrap;
+    }
+    .auto-count input { width: 58px; height: 34px; padding: 0 8px; text-align: center; font-weight: 700; }
+    .auto-btn.sub { border-color: var(--ss-line-strong); color: var(--ss-ink-2); margin: 0; }
+    .auto-btn.sub:hover:not(:disabled) { background: var(--ss-surface-2); }
+    .pick-panel { margin-top: 12px; padding: 16px; border-radius: var(--ss-radius-lg); background: var(--ss-surface-2); box-shadow: inset 0 0 0 1px var(--ss-line); }
+    .pick-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .pick-head span { color: var(--ss-muted); font-size: 13px; font-weight: 600; }
+    .pick-tools { display: flex; gap: 14px; margin: 6px 0 10px; }
+    .pick-list { display: grid; gap: 6px; max-height: 420px; overflow: auto; padding: 2px; }
+    .pick-item {
+      display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 12px 14px;
+      border-radius: var(--ss-radius); background: var(--ss-surface); box-shadow: inset 0 0 0 1px var(--ss-line); cursor: pointer;
+    }
+    .pick-item:has(input:checked) { background: var(--ss-green-soft); box-shadow: inset 0 0 0 1.5px var(--ss-green); }
+    .pick-item:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+    .pick-item input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ss-green); }
+    .pick-q { font-weight: 700; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .pick-a { margin-top: 4px; color: var(--ss-muted); font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .pick-p { margin-top: 4px; color: var(--ss-faint); font-size: 12px; }
     .auto-msg { margin: 10px 0 0; padding: 12px 14px; border-radius: var(--ss-radius); background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 14px; font-weight: 600; line-height: 1.5; white-space: pre-wrap; }
     .auto-msg.ok { background: var(--ss-green-soft); color: var(--ss-green-strong); }
     textarea.ai-filled, input.ai-filled { background: #fffbeb; border-color: var(--ss-warn-line); }
@@ -213,8 +238,28 @@
         <p class="using" id="knowledgeSummary">불러오는 중…</p>
         <h2>배송·교환·환불 정책</h2>
         <p class="lead">한 줄에 한 가지씩 적으세요. AI가 질문에 맞는 줄을 골라 답해요.</p>
-        <button type="button" class="auto-btn" id="autofillBtn">✨ 지난 답변에서 자동으로 채우기</button>
+        <div class="auto-box">
+          <div class="auto-row">
+            <button type="button" class="auto-btn" id="autofillBtn">✨ 최근 답변으로 자동 채우기</button>
+            <label class="auto-count" for="autofillCount">최근
+              <input id="autofillCount" type="number" min="2" max="30" step="1" value="20" />개</label>
+          </div>
+          <button type="button" class="auto-btn sub" id="pickBtn">☑ 지난 답변에서 골라서 채우기</button>
+        </div>
         <p class="auto-msg" id="autofillMsg" hidden></p>
+        <div class="pick-panel" id="pickPanel" hidden>
+          <div class="pick-head">
+            <strong>채울 때 쓸 답변을 고르세요</strong>
+            <span id="pickCount">0개 선택 · 최대 30개</span>
+          </div>
+          <div class="pick-tools">
+            <button type="button" class="text-btn" id="pickAllBtn">위에서부터 30개 선택</button>
+            <button type="button" class="text-btn" id="pickNoneBtn">모두 해제</button>
+          </div>
+          <div class="pick-list" id="pickList"></div>
+          <button type="button" class="big-btn" id="pickApplyBtn" disabled>선택한 답변으로 채우기</button>
+          <div class="editor-foot"><button type="button" class="text-btn" id="pickCloseBtn">닫기</button></div>
+        </div>
         <div class="field">
           <label id="policyShippingLabel">배송</label>
           <textarea id="policyShipping" class="line-source" hidden placeholder="예: 기본 배송비 3,000원 (5만원 이상 무료)"></textarea>

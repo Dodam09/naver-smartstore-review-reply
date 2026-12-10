@@ -349,59 +349,160 @@
     document.querySelector(`[data-draft-index="${index}"]`)?.classList.add('active');
   }
 
-  async function autofillFromPastAnswers() {
-    const btn = $('autofillBtn');
-    if (btn?.disabled) return;
-    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
-    if (btn) btn.disabled = true;
-    setAutofillMsg('판매자센터에서 답변한 문의를 읽고 있어요. 1~2분 걸릴 수 있어요…');
-    try {
-      const res = await new Promise((resolve, reject) => {
-        chrome.runtime.sendMessage({ type: 'KNOWLEDGE_AUTOFILL_FROM_SELLER_JOB', payload: {} }, (r) => {
-          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-          else resolve(r);
-        });
+  function sendJob(type, payload) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage({ type, payload: payload || {} }, (r) => {
+        if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+        else if (!r?.ok) reject(new Error(r?.error || '처리하지 못했어요.'));
+        else resolve(r);
       });
-      if (!res?.ok) throw new Error(res?.error || '자동으로 채우지 못했어요.');
-      const pol = res.draft?.policies || {};
-      const pairs = [
-        ['policyShipping', pol.shipping],
-        ['policyExchange', pol.exchangeReturn],
-        ['policyRefund', pol.refund],
-        ['policyCs', pol.customerService],
-      ];
-      let filled = 0;
-      let kept = 0;
-      pairs.forEach(([id, value]) => {
-        const el = $(id);
-        const v = String(value || '').trim();
-        if (!el || !v) return;
-        if (String(el.value || '').trim()) {
-          kept += 1; // 이미 적은 칸은 덮어쓰지 않는다
-          return;
-        }
-        el.value = v;
-        markAiFilled(id, true);
-        filled += 1;
-      });
-      window.PolicyLines?.renderAll();
-      productDrafts = (res.draft?.products || []).filter((p) => p && (p.productNo || p.productName));
-      renderDrafts();
-      const lines = [];
-      if (filled) lines.push(`AI가 노란 칸 ${filled}개를 채웠어요. 맞는지 보고 [저장]을 누르세요.`);
-      else lines.push('정책으로 채울 내용을 찾지 못했어요.');
-      if (kept) lines.push(`이미 적은 칸 ${kept}개는 그대로 뒀어요.`);
-      if (productDrafts.length) lines.push(`상품 정보 ${productDrafts.length}개도 찾았어요. 위쪽 [상품별 정보]에서 확인하세요.`);
-      setAutofillMsg(lines.join('\n'), !!filled);
-      setInline('policySaved', '');
-    } catch (err) {
-      let msg = String(err?.message || err).replace(/^NO_SELLER_TAB\n/, '');
-      if (/판매자센터.*열려 있지 않/.test(msg)) {
-        msg = '판매자센터(sell.smartstore.naver.com)를 다른 탭에 열어 두고 다시 눌러 주세요.';
+    });
+  }
+
+  function friendlyError(err) {
+    let msg = String(err?.message || err).replace(/^NO_SELLER_TAB\s*/, '');
+    if (/판매자센터.*열려 있지 않/.test(msg)) {
+      msg = '판매자센터(sell.smartstore.naver.com)를 다른 탭에 열어 두고 다시 눌러 주세요.';
+    }
+    return msg;
+  }
+
+  function setAutoBusy(on) {
+    ['autofillBtn', 'pickBtn', 'pickApplyBtn'].forEach((id) => {
+      const el = $(id);
+      if (el) el.disabled = !!on || (id === 'pickApplyBtn' && !pickedCount());
+    });
+  }
+
+  function applyDraft(res) {
+    const pol = res.draft?.policies || {};
+    const pairs = [
+      ['policyShipping', pol.shipping],
+      ['policyExchange', pol.exchangeReturn],
+      ['policyRefund', pol.refund],
+      ['policyCs', pol.customerService],
+    ];
+    let filled = 0;
+    let kept = 0;
+    pairs.forEach(([id, value]) => {
+      const el = $(id);
+      const v = String(value || '').trim();
+      if (!el || !v) return;
+      if (String(el.value || '').trim()) {
+        kept += 1; // 이미 적은 칸은 덮어쓰지 않는다
+        return;
       }
-      setAutofillMsg(msg);
+      el.value = v;
+      markAiFilled(id, true);
+      filled += 1;
+    });
+    window.PolicyLines?.renderAll();
+    productDrafts = (res.draft?.products || []).filter((p) => p && (p.productNo || p.productName));
+    renderDrafts();
+    const lines = [];
+    if (filled) lines.push(`AI가 노란 칸 ${filled}개를 채웠어요. 맞는지 보고 [저장]을 누르세요.`);
+    else lines.push('정책으로 채울 내용을 찾지 못했어요.');
+    if (kept) lines.push(`이미 적은 칸 ${kept}개는 그대로 뒀어요.`);
+    if (productDrafts.length) lines.push(`상품 정보 ${productDrafts.length}개도 찾았어요. 위쪽 [상품별 정보]에서 확인하세요.`);
+    setAutofillMsg(lines.join('\n'), !!filled);
+    setInline('policySaved', '');
+  }
+
+  function readCount() {
+    const el = $('autofillCount');
+    let n = Math.round(Number(el?.value) || 20);
+    n = Math.max(2, Math.min(n, 30));
+    if (el) el.value = String(n);
+    return n;
+  }
+
+  async function autofillFromPastAnswers() {
+    if ($('autofillBtn')?.disabled) return;
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    const count = readCount();
+    setAutoBusy(true);
+    if ($('pickPanel')) $('pickPanel').hidden = true;
+    setAutofillMsg(`판매자센터에서 최근 답변 ${count}개를 읽고 있어요. 1~2분 걸릴 수 있어요…`);
+    try {
+      applyDraft(await sendJob('KNOWLEDGE_AUTOFILL_FROM_SELLER_JOB', { count }));
+    } catch (err) {
+      setAutofillMsg(friendlyError(err));
     } finally {
-      if (btn) btn.disabled = false;
+      setAutoBusy(false);
+    }
+  }
+
+  // ── 골라서 채우기 ──
+  const PICK_MAX = 30;
+  let pickPairs = [];
+
+  function pickedBoxes() {
+    return [...document.querySelectorAll('#pickList input[type="checkbox"]:checked')];
+  }
+  function pickedCount() {
+    return pickedBoxes().length;
+  }
+
+  function updatePickState() {
+    const n = pickedCount();
+    if ($('pickCount')) $('pickCount').textContent = `${n}개 선택 · 최대 ${PICK_MAX}개`;
+    document.querySelectorAll('#pickList input[type="checkbox"]').forEach((box) => {
+      box.disabled = !box.checked && n >= PICK_MAX;
+    });
+    if ($('pickApplyBtn')) {
+      $('pickApplyBtn').disabled = n < 2;
+      $('pickApplyBtn').textContent = n ? `선택한 답변 ${n}개로 채우기` : '선택한 답변으로 채우기';
+    }
+  }
+
+  function renderPickList() {
+    const list = $('pickList');
+    if (!list) return;
+    list.innerHTML = pickPairs
+      .map((p, i) => `<label class="pick-item">
+          <input type="checkbox" data-pick="${i}" />
+          <span>
+            <div class="pick-q">Q. ${escapeText(p.question)}</div>
+            <div class="pick-a">A. ${escapeText(p.answer)}</div>
+            ${p.productName ? `<div class="pick-p">${escapeText(p.productName)}</div>` : ''}
+          </span>
+        </label>`)
+      .join('');
+    list.querySelectorAll('input[type="checkbox"]').forEach((box) => box.addEventListener('change', updatePickState));
+    updatePickState();
+  }
+
+  async function openPicker() {
+    if ($('pickBtn')?.disabled) return;
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    setAutoBusy(true);
+    setAutofillMsg('판매자센터에서 지난 답변을 불러오고 있어요. 1~2분 걸릴 수 있어요…');
+    try {
+      const res = await sendJob('KNOWLEDGE_LIST_PAST_ANSWERS_JOB');
+      pickPairs = Array.isArray(res.pairs) ? res.pairs : [];
+      if (!pickPairs.length) throw new Error('답변한 문의를 찾지 못했어요.');
+      setAutofillMsg('');
+      renderPickList();
+      if ($('pickPanel')) $('pickPanel').hidden = false;
+    } catch (err) {
+      setAutofillMsg(friendlyError(err));
+    } finally {
+      setAutoBusy(false);
+    }
+  }
+
+  async function applyPicked() {
+    const chosen = pickedBoxes().map((box) => pickPairs[Number(box.getAttribute('data-pick'))]).filter(Boolean);
+    if (chosen.length < 2) return;
+    setAutoBusy(true);
+    setAutofillMsg(`고른 답변 ${chosen.length}개로 채우고 있어요…`);
+    try {
+      applyDraft(await sendJob('KNOWLEDGE_AUTOFILL_FROM_SELLER_JOB', { pairs: chosen }));
+      if ($('pickPanel')) $('pickPanel').hidden = true;
+    } catch (err) {
+      setAutofillMsg(friendlyError(err));
+    } finally {
+      setAutoBusy(false);
     }
   }
 
@@ -436,6 +537,24 @@
     $('backPolicyBtn')?.addEventListener('click', () => showView('policy'));
     $('pendingNotice')?.addEventListener('click', () => showView('products'));
     $('autofillBtn')?.addEventListener('click', () => void autofillFromPastAnswers());
+    $('pickBtn')?.addEventListener('click', () => void openPicker());
+    $('pickApplyBtn')?.addEventListener('click', () => void applyPicked());
+    $('pickCloseBtn')?.addEventListener('click', () => {
+      if ($('pickPanel')) $('pickPanel').hidden = true;
+    });
+    $('pickAllBtn')?.addEventListener('click', () => {
+      document.querySelectorAll('#pickList input[type="checkbox"]').forEach((box, i) => {
+        box.checked = i < PICK_MAX;
+      });
+      updatePickState();
+    });
+    $('pickNoneBtn')?.addEventListener('click', () => {
+      document.querySelectorAll('#pickList input[type="checkbox"]').forEach((box) => {
+        box.checked = false;
+      });
+      updatePickState();
+    });
+    $('autofillCount')?.addEventListener('change', readCount);
     // 고치기 시작하면 「저장했어요」를 지워서, 저장 안 된 상태를 저장됐다고 보이지 않게 한다
     POLICY_FIELD_IDS.forEach((id) => $(id)?.addEventListener('input', () => setInline('policySaved', '')));
     ['kbProductNo', ...PRODUCT_FIELD_IDS].forEach((id) =>
