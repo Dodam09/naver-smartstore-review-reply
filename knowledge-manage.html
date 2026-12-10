@@ -47,6 +47,8 @@
     }
     .using.on { color: var(--ss-green-strong); }
     .using.on::before { background: var(--ss-green); }
+    .using.dirty { color: #a16207; }
+    .using.dirty::before { background: var(--ss-warn); }
 
     h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
     .lead { margin: 0 0 20px; color: var(--ss-muted); font-size: 14px; line-height: 1.5; }
@@ -290,7 +292,8 @@
         <span class="arrow" aria-hidden="true">›</span>
       </button>
       <section class="card">
-        <p class="using" id="knowledgeSummary">불러오는 중…</p>
+        <p class="using" id="knowledgeSummary" hidden>불러오는 중…</p>
+        <p class="using" id="tabState">불러오는 중…</p>
         <h2 id="policyTitle">배송</h2>
         <p class="lead">모든 상품에 똑같이 적용돼요. 한 줄에 한 가지씩 적고, 📅로 기간을 정할 수 있어요.</p>
         <div class="line-filter" id="lineFilter" hidden>

@@ -109,11 +109,37 @@
     });
     if ($('policyTitle')) $('policyTitle').textContent = POLICY_TAB_NAMES[name] || '';
     currentPolicyTab = name;
+    setInline('policySaved', '');
+    updateTabState();
     setLineFilter('all');
     updateLineFilter();
   }
 
   let currentPolicyTab = 'policyShipping';
+  // 서버에 저장된 값 (불러오기·저장 때 갱신). 화면 값과 비교해 탭 상태를 보여 준다
+  const savedPolicy = {};
+  let policyLoaded = false;
+
+  function updateTabState() {
+    const el = $('tabState');
+    if (!el) return;
+    el.classList.remove('on', 'dirty');
+    if (!policyLoaded) {
+      el.textContent = '불러오는 중…';
+      return;
+    }
+    const now = String($(currentPolicyTab)?.value || '').trim();
+    const saved = String(savedPolicy[currentPolicyTab] || '').trim();
+    if (now !== saved) {
+      el.textContent = '저장 안 한 내용이 있어요 · [저장]을 눌러야 AI가 써요';
+      el.classList.add('dirty');
+    } else if (!saved) {
+      el.textContent = '아직 비어 있어요 · AI가 이 탭 내용은 몰라요';
+    } else {
+      el.textContent = '저장됨 · AI가 답변에 쓰는 중';
+      el.classList.add('on');
+    }
+  }
   const FILTER_LABEL = { all: '전체', active: '적용 중', upcoming: '예정', ended: '끝남' };
 
   function setLineFilter(f) {
@@ -194,7 +220,15 @@
       set('policyExchange', p.exchangeReturn);
       set('policyRefund', p.refund);
       set('policyCs', p.customerService);
-    } catch (_) {}
+      savedPolicy.policyShipping = p.shipping || '';
+      savedPolicy.policyExchange = p.exchangeReturn || '';
+      savedPolicy.policyRefund = p.refund || '';
+      savedPolicy.policyCs = p.customerService || '';
+      policyLoaded = true;
+    } catch (_) {
+      if ($('tabState')) $('tabState').textContent = '저장된 정보를 불러오지 못했어요.';
+    }
+    updateTabState();
     window.PolicyLines?.renderAll();
   }
 
@@ -318,6 +352,10 @@
           trustStatus: 'approved',
         },
       });
+      POLICY_FIELD_IDS.forEach((id) => {
+        savedPolicy[id] = $(id)?.value || '';
+      });
+      policyLoaded = true;
       setInline('policySaved', SAVED_TEXT);
       POLICY_FIELD_IDS.forEach((id) => markAiFilled(id, false));
       window.PolicyLines?.renderAll();
@@ -609,6 +647,7 @@
     );
     document.addEventListener('policylines:change', () => {
       updateTabMarks();
+      updateTabState();
       updateLineFilter();
     });
     $('lineFilter')?.querySelectorAll('button[data-filter]').forEach((b) =>
