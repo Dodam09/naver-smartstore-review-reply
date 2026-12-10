@@ -82,6 +82,26 @@
     .danger-btn { border: 0; background: none; padding: 6px 0; color: var(--ss-danger); font-weight: 600; font-size: 14px; }
     .danger-btn:hover { text-decoration: underline; }
 
+    .top-brand { flex: 1; }
+    .top .plain-btn { flex: 0 0 auto; }
+    .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ss-fill); }
+    .tab {
+      position: relative; border: 0; border-radius: 9px; background: transparent; color: var(--ss-muted);
+      height: 38px; padding: 0 18px; font-size: 15px; font-weight: 700; white-space: nowrap;
+    }
+    .tab:hover { color: var(--ss-ink); }
+    .tab.on { background: var(--ss-surface); color: var(--ss-ink); box-shadow: var(--ss-shadow-1); }
+    .tab-badge {
+      display: inline-block; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px;
+      background: var(--ss-warn); color: #fff; font-size: 12px; line-height: 20px; text-align: center; vertical-align: 1px;
+    }
+    @media (max-width: 720px) { .top h1 { display: none; } .tab { padding: 0 12px; } }
+    .line-more {
+      justify-self: start; border: 0; background: none; padding: 4px 2px; color: var(--ss-muted);
+      font-size: 14px; font-weight: 700;
+    }
+    .line-more:hover { color: var(--ss-ink); }
+    .line-row.folded { display: none; }
     .go-products {
       display: flex; align-items: center; justify-content: space-between; width: 100%;
       margin-top: 16px; padding: 18px 24px; border: 0; border-radius: var(--ss-radius-lg);
@@ -172,6 +192,10 @@
       <span class="ss-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
       <h1>상품·정책 정보</h1>
     </div>
+    <nav class="tabs" aria-label="화면 고르기">
+      <button type="button" class="tab on" id="backPolicyBtn">배송·교환·환불</button>
+      <button type="button" class="tab" id="goProductsBtn">상품별 정보<span class="tab-badge" id="pendingBadge" hidden></span></button>
+    </nav>
     <button type="button" class="plain-btn" id="pageCloseBtn">닫기</button>
   </div>
 
@@ -215,16 +239,11 @@
         <div class="saved-msg" id="policySaved" role="status"></div>
       </section>
 
-      <button type="button" class="go-products" id="goProductsBtn">
-        <span>상품별로 따로 적기<small>상품마다 사양·사용법 등을 적을 수 있어요</small></span>
-        <span class="arrow" aria-hidden="true">›</span>
-      </button>
     </div>
 
     <!-- 두 번째 화면: 상품 -->
     <div id="viewProducts" hidden>
-      <button type="button" class="text-btn" id="backPolicyBtn">‹ 정책으로 돌아가기</button>
-      <section class="card" style="margin-top:8px;">
+      <section class="card">
         <div class="head-row">
           <h2>상품별 정보</h2>
           <button type="button" class="add-btn" id="kbNewBtn">+ 상품 추가</button>

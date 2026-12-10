@@ -79,6 +79,8 @@
     const products = name === 'products';
     if ($('viewPolicy')) $('viewPolicy').hidden = products;
     if ($('viewProducts')) $('viewProducts').hidden = !products;
+    $('backPolicyBtn')?.classList.toggle('on', !products);
+    $('goProductsBtn')?.classList.toggle('on', products);
     setPageStatus('');
     window.scrollTo({ top: 0 });
   }
@@ -389,7 +391,7 @@
       if (filled) lines.push(`AI가 노란 칸 ${filled}개를 채웠어요. 맞는지 보고 [저장]을 누르세요.`);
       else lines.push('정책으로 채울 내용을 찾지 못했어요.');
       if (kept) lines.push(`이미 적은 칸 ${kept}개는 그대로 뒀어요.`);
-      if (productDrafts.length) lines.push(`상품 정보 ${productDrafts.length}개도 찾았어요. [상품별로 따로 적기]에서 확인하세요.`);
+      if (productDrafts.length) lines.push(`상품 정보 ${productDrafts.length}개도 찾았어요. 위쪽 [상품별 정보]에서 확인하세요.`);
       setAutofillMsg(lines.join('\n'), !!filled);
       setInline('policySaved', '');
     } catch (err) {
