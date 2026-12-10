@@ -108,13 +108,46 @@
       f.hidden = f.getAttribute('data-policy') !== name;
     });
     if ($('policyTitle')) $('policyTitle').textContent = POLICY_TAB_NAMES[name] || '';
+    currentPolicyTab = name;
+    setLineFilter('all');
+    updateLineFilter();
   }
 
-  // 탭 옆 숫자(적은 줄 수)와 노란 점(AI가 채운 칸)
+  let currentPolicyTab = 'policyShipping';
+  const FILTER_LABEL = { all: '전체', active: '적용 중', upcoming: '예정', ended: '끝남' };
+
+  function setLineFilter(f) {
+    $('lineFilter')?.querySelectorAll('button[data-filter]').forEach((b) => {
+      b.classList.toggle('on', b.getAttribute('data-filter') === f);
+    });
+    window.PolicyLines?.setFilter(f);
+  }
+
+  // 기간이 붙은 줄이 있는 탭에서만 「전체·적용 중·예정·끝남」 거르기를 보여 준다
+  function updateLineFilter() {
+    const bar = $('lineFilter');
+    if (!bar || !window.PolicyLines) return;
+    const st = window.PolicyLines.stats(currentPolicyTab);
+    const wasHidden = bar.hidden;
+    bar.hidden = !st.dated;
+    if (!st.dated && !wasHidden) setLineFilter('all');
+    bar.querySelectorAll('button[data-filter]').forEach((b) => {
+      const f = b.getAttribute('data-filter');
+      const n = f === 'all' ? st.total : st[f];
+      b.textContent = `${FILTER_LABEL[f]} ${n}`;
+    });
+  }
+
+  // 탭 옆 숫자(적은 줄 수, 찾는 중이면 찾은 줄 수)와 노란 점(AI가 채운 칸)
   function updateTabMarks() {
+    const q = window.PolicyLines?.getQuery?.() || '';
     Object.keys(POLICY_TAB_NAMES).forEach((id) => {
+      const st = window.PolicyLines?.stats(id);
+      const tab = document.querySelector(`.tab[data-tab="${id}"]`);
+      tab?.classList.toggle('hit', !!q && !!st?.matches);
+      tab?.classList.toggle('nohit', !!q && !st?.matches);
       const src = $(id);
-      const n = String(src?.value || '').split(String.fromCharCode(10)).filter((l) => l.trim()).length;
+      const n = q ? st?.matches || 0 : st?.total || 0;
       const label = document.querySelector(`[data-tab-n="${id}"]`);
       if (label) label.textContent = n ? String(n) : '';
       document.querySelector(`.tab[data-tab="${id}"]`)?.classList.toggle('ai', !!src?.classList.contains('ai-filled'));
@@ -574,7 +607,21 @@
     document.querySelectorAll('.tab[data-tab]').forEach((t) =>
       t.addEventListener('click', () => showTab(t.getAttribute('data-tab')))
     );
-    document.addEventListener('policylines:change', updateTabMarks);
+    document.addEventListener('policylines:change', () => {
+      updateTabMarks();
+      updateLineFilter();
+    });
+    $('lineFilter')?.querySelectorAll('button[data-filter]').forEach((b) =>
+      b.addEventListener('click', () => setLineFilter(b.getAttribute('data-filter')))
+    );
+    let searchTimer = null;
+    $('knowledgeSearchQ')?.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        window.PolicyLines?.setQuery($('knowledgeSearchQ').value);
+        if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
+      }, 200);
+    });
     $('pendingNotice')?.addEventListener('click', () => showView('products'));
     $('autofillBtn')?.addEventListener('click', () => void autofillFromPastAnswers());
     $('pickBtn')?.addEventListener('click', () => void openPicker());

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { filterDatedPolicyLines } from './policy-dates.js';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1838,7 +1839,8 @@ app.post(
         listByUser: (uid) => listProductKnowledge(uid, storeScope),
         getByProductNo: (uid, pno) => getProductKnowledge(uid, pno, storeScope),
       });
-      const policies = getStorePolicies(userId, storeScope);
+      // 기간이 붙은 줄은 오늘 적용되는 것만 넘긴다
+      const policies = filterDatedPolicyLines(getStorePolicies(userId, storeScope));
       let officialFacts = [];
       let officialMissing = [];
 
