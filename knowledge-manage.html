@@ -148,6 +148,42 @@
     .kb-product-card:hover { box-shadow: inset 0 0 0 1px var(--ss-line-strong); }
     .kb-product-card.active { background: var(--ss-green-soft); box-shadow: inset 0 0 0 1.5px var(--ss-green); }
     .kb-product-name { font-weight: 700; line-height: 1.4; word-break: break-word; }
+    body.products-mode .wrap { max-width: 1180px; }
+    .split { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .split[hidden] { display: none !important; }
+    .split > .card { margin: 0; }
+    .split-list, .split-detail {
+      position: sticky; top: 92px; max-height: calc(100vh - 112px); overflow-y: auto; overscroll-behavior: contain;
+    }
+    .split-list .kb-product-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .split-detail .editor { margin-top: 0; padding-top: 0; border-top: 0; }
+    .pane-bar { display: none; }
+    .pane-empty { padding: 72px 12px; text-align: center; color: var(--ss-muted); font-size: 15px; }
+    #readTitle { margin: 0 0 4px; font-size: 19px; line-height: 1.4; word-break: break-word; }
+    .read-meta { margin: 0 0 12px; color: var(--ss-muted); font-size: 13px; }
+    .read-meta .ai { color: #a16207; font-weight: 700; }
+    .read-rows { margin: 0; border-top: 1px solid var(--ss-line-2); }
+    .read-rows .kb-read-row { grid-template-columns: 120px 1fr; }
+    .read-empty { margin: 16px 0; color: var(--ss-muted); }
+    .read-actions { display: flex; gap: 8px; margin-top: 18px; }
+    .read-actions .big-btn { flex: 1; margin: 0; }
+    .read-edit {
+      height: 52px; padding: 0 22px; border: 1px solid var(--ss-line-strong); border-radius: var(--ss-radius);
+      background: var(--ss-surface); color: var(--ss-ink-2); font-weight: 700; font-size: 15px;
+    }
+    .read-actions .read-edit:only-child, .read-actions .read-edit:has(+ [hidden]) { flex: 1; }
+    .read-edit:hover { background: var(--ss-surface-2); }
+    @media (max-width: 900px) {
+      .split { grid-template-columns: 1fr; }
+      .split-list { position: static; max-height: none; overflow: visible; }
+      .split-detail {
+        display: none; position: fixed; inset: 0; z-index: 60; max-height: none; border-radius: 0;
+        padding-top: 12px;
+      }
+      .split-detail.open { display: block; }
+      .pane-bar { display: block; margin-bottom: 8px; }
+      .pane-close { height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ss-ink-2); font-weight: 700; font-size: 15px; }
+    }
     .kb-product-wrap { margin-bottom: 8px; }
     .kb-product-wrap .kb-product-card { margin-bottom: 0; position: relative; padding-right: 40px; }
     .kb-product-wrap .kb-product-card::after {
@@ -180,7 +216,7 @@
     details.more summary { cursor: pointer; font-size: 15px; font-weight: 700; color: var(--ss-muted); padding: 4px 0; }
     .editor-foot { display: flex; justify-content: center; margin-top: 6px; }
 
-    #knowledgeDetailCard { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--ss-line-2); }
+    #knowledgeDetailCard { margin: 0; padding: 0; border: 0; }
     #knowledgeDetailMeta { color: var(--ss-muted); font-size: 13px; }
     .field label small { font-weight: 500; font-size: 13px; color: var(--ss-faint); margin-left: 4px; }
     .question { margin: 8px 0 0; padding: 14px 16px; border-radius: var(--ss-radius); background: var(--ss-surface-2); box-shadow: inset 0 0 0 1px var(--ss-line-2); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
@@ -401,8 +437,9 @@
     </div>
 
     <!-- 두 번째 화면: 상품 -->
-    <div id="viewProducts" hidden>
-      <section class="card">
+    <div id="viewProducts" class="split" hidden>
+      <!-- 왼쪽: 목록 (길면 이 칸 안에서만 스크롤) -->
+      <section class="card split-list">
         <div class="head-row">
           <h2>상품별 정보</h2>
           <button type="button" class="add-btn" id="kbNewBtn">+ 상품 추가</button>
@@ -412,6 +449,23 @@
           <div id="draftList"></div>
         </div>
         <div class="knowledge-list" id="knowledgeEntryList"></div>
+      </section>
+
+      <!-- 오른쪽: 누른 것 하나만. 늘 같은 자리 (좁은 창에서는 팝업) -->
+      <section class="card split-detail" id="detailPane" aria-live="polite">
+        <div class="pane-bar"><button type="button" class="pane-close" id="paneCloseBtn">← 목록으로</button></div>
+        <div class="pane-empty" id="paneEmpty">왼쪽 목록에서 상품이나 질문을 고르세요.</div>
+
+        <div id="productRead" hidden>
+          <h2 id="readTitle"></h2>
+          <p class="read-meta" id="readMeta"></p>
+          <dl class="read-rows" id="readRows"></dl>
+          <div class="read-actions">
+            <button type="button" class="read-edit" id="readEditBtn">고치기</button>
+            <button type="button" class="big-btn" id="readSaveBtn" hidden>이대로 저장</button>
+          </div>
+          <div class="saved-msg" id="readStatus" role="status"></div>
+        </div>
 
         <div class="editor" id="productEditor" hidden>
           <h2 id="kbFormTitle" style="font-size:17px;">새 상품</h2>

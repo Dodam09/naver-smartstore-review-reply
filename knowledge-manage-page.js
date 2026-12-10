@@ -79,6 +79,7 @@
     const products = name === 'products';
     if ($('viewPolicy')) $('viewPolicy').hidden = products;
     if ($('viewProducts')) $('viewProducts').hidden = !products;
+    document.body.classList.toggle('products-mode', products);
     if (products) setActiveTab('products');
     else if (!document.querySelector('.tab.on:not(#goProductsBtn)')) setActiveTab('policyShipping');
     setPageStatus('');
@@ -180,10 +181,114 @@
     });
   }
 
-  function showEditor(on) {
-    if ($('productEditor')) $('productEditor').hidden = !on;
-    if (on && $('knowledgeDetailCard')) $('knowledgeDetailCard').hidden = true;
+  // 오른쪽 칸: 빈 안내 / 상품 읽기 / 상품 입력칸 / 질문·항목 중 하나만 보인다
+  let paneMode = 'empty';
+  function showPane(mode) {
+    paneMode = mode;
+    if ($('paneEmpty')) $('paneEmpty').hidden = mode !== 'empty';
+    if ($('productRead')) $('productRead').hidden = mode !== 'read';
+    if ($('productEditor')) $('productEditor').hidden = mode !== 'editor';
+    if (mode !== 'detail' && $('knowledgeDetailCard')) $('knowledgeDetailCard').hidden = true;
+    $('detailPane')?.classList.toggle('open', mode !== 'empty');
+    if ($('detailPane')) $('detailPane').scrollTop = 0;
+    if (mode === 'empty') {
+      document.querySelectorAll('.kb-product-card.active').forEach((el) => el.classList.remove('active'));
+    }
   }
+
+  function showEditor(on) {
+    showPane(on ? 'editor' : 'empty');
+  }
+
+  const READ_FIELDS = [
+    ['detailDescription', '상품 소개'],
+    ['specs', '크기·용량·성분'],
+    ['usage', '사용 방법'],
+    ['optionsCompat', '옵션'],
+    ['cautions', '주의사항'],
+    ['extra', '자주 묻는 것'],
+  ];
+  let readTarget = null;
+
+  // 상품 하나를 읽기 모양으로 (적은 칸만). kind: saved | draft
+  function showProductRead(target) {
+    readTarget = target;
+    const p = target.item || {};
+    const no = String(p.productNo || '').replace(/[^\d]/g, '');
+    const isDraft = target.kind === 'draft';
+    $('readTitle').textContent = p.productName || (no ? `상품 #${no}` : '이름 모르는 상품');
+    const meta = $('readMeta');
+    meta.textContent = no ? `상품번호 ${no}` : '상품번호 없음 — [고치기]에서 적어야 저장돼요';
+    if (isDraft) {
+      const tag = document.createElement('span');
+      tag.className = 'ai';
+      tag.textContent = ' · AI가 찾음, 아직 저장 안 됨';
+      meta.append(tag);
+    }
+    const rows = $('readRows');
+    rows.textContent = '';
+    const filled = READ_FIELDS.filter(([k]) => String(p[k] || '').trim());
+    filled.forEach(([k, label]) => {
+      const row = document.createElement('div');
+      row.className = 'kb-read-row';
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = String(p[k]).trim();
+      row.append(dt, dd);
+      rows.append(row);
+    });
+    if (!filled.length) {
+      const empty = document.createElement('p');
+      empty.className = 'read-empty';
+      empty.textContent = '아직 적은 내용이 없어요. [고치기]로 적어 보세요.';
+      rows.append(empty);
+    }
+    $('readSaveBtn').hidden = !isDraft;
+    $('readSaveBtn').disabled = isDraft && !no;
+    setInline('readStatus', '');
+    showPane('read');
+  }
+
+  async function readEdit() {
+    if (!readTarget) return;
+    if (readTarget.kind === 'draft') openDraft(readTarget.index);
+    else await fillProductKnowledgeForm(readTarget.item?.productNo);
+  }
+
+  // AI가 찾은 정보를 고치지 않고 그대로 저장
+  async function readSaveAsIs() {
+    if (readTarget?.kind !== 'draft') return;
+    const index = readTarget.index;
+    openDraft(index);
+    showPane('read');
+    try {
+      setInline('readStatus', '저장 중…');
+      await saveProductKnowledgeFromForm();
+      const item = {
+        productNo: $('kbProductNo')?.value || '',
+        productName: $('kbProductName')?.value || '',
+        detailDescription: $('kbDetail')?.value || '',
+        specs: $('kbSpecs')?.value || '',
+        usage: $('kbUsage')?.value || '',
+        optionsCompat: $('kbOptions')?.value || '',
+        cautions: $('kbCautions')?.value || '',
+        extra: $('kbExtra')?.value || '',
+      };
+      showProductRead({ kind: 'saved', item });
+      setInline('readStatus', SAVED_TEXT);
+    } catch (err) {
+      showPane('editor');
+    }
+  }
+
+  window.KnowledgePane = {
+    show: showPane,
+    showProduct: showProductRead,
+    detailClosed: () => {
+      if (paneMode === 'detail') showPane('empty');
+    },
+  };
 
   function setFormTitle(name) {
     const el = $('kbFormTitle');
@@ -203,7 +308,6 @@
     setPageStatus('');
     setInline('kbStatus', '');
     showEditor(true);
-    $('productEditor')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('kbProductNo')?.focus();
   }
 
@@ -241,7 +345,6 @@
     showEditor(true);
     setInline('kbStatus', '');
     await loadProductKnowledgeToForm();
-    $('productEditor')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   async function saveProductKnowledgeFromForm() {
@@ -415,7 +518,7 @@
     list.innerHTML = productDrafts
       .map((d, i) => {
         const name = d.productName || (d.productNo ? `상품번호 ${d.productNo}` : '이름 모르는 상품');
-        const meta = d.productNo ? `상품번호 ${d.productNo}` : '상품번호를 적어야 저장돼요';
+        const meta = window.KnowledgeProductSummary ? window.KnowledgeProductSummary(d) : '';
         return `<button type="button" class="kb-product-card is-draft" data-draft-index="${i}">
           <div class="kb-product-name">${escapeText(name)}</div>
           <div class="kb-product-meta">${escapeText(meta)}</div>
@@ -423,7 +526,13 @@
       })
       .join('');
     list.querySelectorAll('[data-draft-index]').forEach((btn) => {
-      btn.addEventListener('click', () => openDraft(Number(btn.getAttribute('data-draft-index'))));
+      btn.addEventListener('click', () => {
+        const index = Number(btn.getAttribute('data-draft-index'));
+        window.KnowledgeManage?.fillDetail?.(null);
+        document.querySelectorAll('.kb-product-card.active').forEach((el) => el.classList.remove('active'));
+        btn.classList.add('active');
+        showProductRead({ kind: 'draft', index, item: productDrafts[index] });
+      });
     });
   }
 
@@ -699,6 +808,9 @@
       if (ev.target.closest?.('[data-entry-id]')) showEditor(false);
     });
     $('pageCloseBtn')?.addEventListener('click', () => window.close());
+    $('readEditBtn')?.addEventListener('click', () => void readEdit());
+    $('readSaveBtn')?.addEventListener('click', () => void readSaveAsIs().catch(() => {}));
+    $('paneCloseBtn')?.addEventListener('click', () => showPane('empty'));
     void refreshAuthBanner();
     if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     void loadStorePoliciesToForm();
