@@ -100,6 +100,8 @@
     });
     document.querySelectorAll('.kb-product-card.active').forEach((el) => el.classList.remove('active'));
     if ($('kbMore')) $('kbMore').open = false;
+    activeDraftIndex = -1;
+    DRAFT_FIELD_MAP.forEach(([id]) => markAiFilled(id, false));
     setFormTitle('');
     setPageStatus('');
     setInline('kbStatus', '');
@@ -128,6 +130,8 @@
     const no = String(productNo || '').trim();
     if (!no) return;
     if ($('kbProductNo')) $('kbProductNo').value = no;
+    activeDraftIndex = -1;
+    DRAFT_FIELD_MAP.forEach(([id]) => markAiFilled(id, false));
     showEditor(true);
     setInline('kbStatus', '');
     await loadProductKnowledgeToForm();
@@ -162,6 +166,12 @@
       });
       const savedName = data.item?.productName || $('kbProductName')?.value || '';
       setInline('kbStatus', SAVED_TEXT);
+      DRAFT_FIELD_MAP.forEach(([id]) => markAiFilled(id, false));
+      if (activeDraftIndex >= 0) {
+        productDrafts.splice(activeDraftIndex, 1);
+        activeDraftIndex = -1;
+        renderDrafts();
+      }
       setFormTitle(savedName || productNo);
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
@@ -237,6 +247,8 @@
         },
       });
       setInline('policySaved', SAVED_TEXT);
+      POLICY_FIELD_IDS.forEach((id) => markAiFilled(id, false));
+      setAutofillMsg('');
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
       setInline('policySaved', err.message || String(err), true);
@@ -264,6 +276,130 @@
     }
   }
 
+  // ── 지난 답변에서 자동으로 채우기 ──
+  let productDrafts = [];
+  let activeDraftIndex = -1;
+
+  function markAiFilled(id, on) {
+    $(id)?.classList.toggle('ai-filled', !!on);
+  }
+
+  function setAutofillMsg(text, ok) {
+    const el = $('autofillMsg');
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text || '';
+    el.classList.toggle('ok', !!ok);
+  }
+
+  function escapeText(s) {
+    return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  function renderDrafts() {
+    const section = $('draftSection');
+    const list = $('draftList');
+    if (!section || !list) return;
+    section.hidden = !productDrafts.length;
+    list.innerHTML = productDrafts
+      .map((d, i) => {
+        const name = d.productName || (d.productNo ? `상품번호 ${d.productNo}` : '이름 모르는 상품');
+        const meta = d.productNo ? `상품번호 ${d.productNo}` : '상품번호를 적어야 저장돼요';
+        return `<button type="button" class="kb-product-card draft" data-draft-index="${i}">
+          <div class="kb-product-name">${escapeText(name)}</div>
+          <div class="kb-product-meta">${escapeText(meta)}</div>
+        </button>`;
+      })
+      .join('');
+    list.querySelectorAll('[data-draft-index]').forEach((btn) => {
+      btn.addEventListener('click', () => openDraft(Number(btn.getAttribute('data-draft-index'))));
+    });
+  }
+
+  const DRAFT_FIELD_MAP = [
+    ['kbProductNo', 'productNo'],
+    ['kbProductName', 'productName'],
+    ['kbDetail', 'detailDescription'],
+    ['kbSpecs', 'specs'],
+    ['kbUsage', 'usage'],
+    ['kbOptions', 'optionsCompat'],
+    ['kbCautions', 'cautions'],
+    ['kbExtra', 'extra'],
+  ];
+
+  function openDraft(index) {
+    const d = productDrafts[index];
+    if (!d) return;
+    startNewProduct();
+    activeDraftIndex = index;
+    DRAFT_FIELD_MAP.forEach(([id, key]) => {
+      const el = $(id);
+      if (!el) return;
+      if (key === 'productNo') el.value = String(d.productNo || '').replace(/[^\d]/g, '');
+      else el.value = String(d[key] || '');
+      markAiFilled(id, !!el.value);
+    });
+    if ($('kbMore')) $('kbMore').open = MORE_FIELD_IDS.some((id) => String($(id)?.value || '').trim());
+    setFormTitle('AI가 찾은 정보 · 확인 후 저장하세요');
+    document.querySelectorAll('.kb-product-card.active').forEach((el) => el.classList.remove('active'));
+    document.querySelector(`[data-draft-index="${index}"]`)?.classList.add('active');
+  }
+
+  async function autofillFromPastAnswers() {
+    const btn = $('autofillBtn');
+    if (btn?.disabled) return;
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    if (btn) btn.disabled = true;
+    setAutofillMsg('판매자센터에서 답변한 문의를 읽고 있어요. 1~2분 걸릴 수 있어요…');
+    try {
+      const res = await new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage({ type: 'KNOWLEDGE_AUTOFILL_FROM_SELLER_JOB', payload: {} }, (r) => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve(r);
+        });
+      });
+      if (!res?.ok) throw new Error(res?.error || '자동으로 채우지 못했어요.');
+      const pol = res.draft?.policies || {};
+      const pairs = [
+        ['policyShipping', pol.shipping],
+        ['policyExchange', pol.exchangeReturn],
+        ['policyRefund', pol.refund],
+        ['policyCs', pol.customerService],
+      ];
+      let filled = 0;
+      let kept = 0;
+      pairs.forEach(([id, value]) => {
+        const el = $(id);
+        const v = String(value || '').trim();
+        if (!el || !v) return;
+        if (String(el.value || '').trim()) {
+          kept += 1; // 이미 적은 칸은 덮어쓰지 않는다
+          return;
+        }
+        el.value = v;
+        markAiFilled(id, true);
+        filled += 1;
+      });
+      productDrafts = (res.draft?.products || []).filter((p) => p && (p.productNo || p.productName));
+      renderDrafts();
+      const lines = [];
+      if (filled) lines.push(`AI가 노란 칸 ${filled}개를 채웠어요. 맞는지 보고 [저장]을 누르세요.`);
+      else lines.push('정책으로 채울 내용을 찾지 못했어요.');
+      if (kept) lines.push(`이미 적은 칸 ${kept}개는 그대로 뒀어요.`);
+      if (productDrafts.length) lines.push(`상품 정보 ${productDrafts.length}개도 찾았어요. [상품별로 따로 적기]에서 확인하세요.`);
+      setAutofillMsg(lines.join('\n'), !!filled);
+      setInline('policySaved', '');
+    } catch (err) {
+      let msg = String(err?.message || err).replace(/^NO_SELLER_TAB\n/, '');
+      if (/판매자센터.*열려 있지 않/.test(msg)) {
+        msg = '판매자센터(sell.smartstore.naver.com)를 다른 탭에 열어 두고 다시 눌러 주세요.';
+      }
+      setAutofillMsg(msg);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async function refreshAuthBanner() {
     const banner = $('authBanner');
     if (!banner) return;
@@ -281,10 +417,10 @@
 
   function bind() {
     window.fillProductKnowledgeForm = fillProductKnowledgeForm;
-    $('kbSaveBtn')?.addEventListener('click', () => void saveProductKnowledgeFromForm());
+    $('kbSaveBtn')?.addEventListener('click', () => saveProductKnowledgeFromForm().catch(() => {}));
     $('kbLoadBtn')?.addEventListener('click', () => void loadProductKnowledgeToForm());
     $('kbDeleteBtn')?.addEventListener('click', () => void deleteProductKnowledgeFromForm());
-    $('policySaveBtn')?.addEventListener('click', () => void saveStorePoliciesFromForm());
+    $('policySaveBtn')?.addEventListener('click', () => saveStorePoliciesFromForm().catch(() => {}));
     const seedBtn = $('kbSeedAmilyBtn');
     // 스토어/실사용 UI에서는 숨김 — 로컬에서 hidden 해제 시에만 바인딩
     if (seedBtn && !seedBtn.hidden && seedBtn.getAttribute('aria-hidden') !== 'true') {
@@ -294,6 +430,7 @@
     $('goProductsBtn')?.addEventListener('click', () => showView('products'));
     $('backPolicyBtn')?.addEventListener('click', () => showView('policy'));
     $('pendingNotice')?.addEventListener('click', () => showView('products'));
+    $('autofillBtn')?.addEventListener('click', () => void autofillFromPastAnswers());
     // 고치기 시작하면 「저장했어요」를 지워서, 저장 안 된 상태를 저장됐다고 보이지 않게 한다
     POLICY_FIELD_IDS.forEach((id) => $(id)?.addEventListener('input', () => setInline('policySaved', '')));
     ['kbProductNo', ...PRODUCT_FIELD_IDS].forEach((id) =>

@@ -128,7 +128,19 @@
       background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 15px; font-weight: 700; text-align: left;
     }
     .pending-notice .arrow { font-size: 20px; }
-    .pending-notice[hidden] { display: none; }
+    .auto-btn {
+      display: block; width: 100%; height: 46px; margin: 0 0 4px; border: 1.5px solid var(--ss-green);
+      border-radius: var(--ss-radius); background: var(--ss-surface); color: var(--ss-green-strong);
+      font-size: 15px; font-weight: 700;
+    }
+    .auto-btn:hover:not(:disabled) { background: var(--ss-green-soft); }
+    .auto-msg { margin: 10px 0 0; padding: 12px 14px; border-radius: var(--ss-radius); background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 14px; font-weight: 600; line-height: 1.5; white-space: pre-wrap; }
+    .auto-msg.ok { background: var(--ss-green-soft); color: var(--ss-green-strong); }
+    textarea.ai-filled, input.ai-filled { background: #fffbeb; border-color: var(--ss-warn-line); }
+    .draft-head { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+    .draft-head small { font-weight: 500; font-size: 13px; color: var(--ss-muted); margin-left: 4px; }
+    #draftSection { margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--ss-line-2); }
+    .kb-product-card.draft { background: #fffbeb; box-shadow: inset 0 0 0 1px var(--ss-warn-line); }
   </style>
   <link rel="stylesheet" href="lib/theme.css" />
 </head>
@@ -155,6 +167,8 @@
         <p class="using" id="knowledgeSummary">불러오는 중…</p>
         <h2>배송·교환·환불 정책</h2>
         <p class="lead">적어 두면 AI가 문의 답변에 그대로 써요. 아는 것만 적으세요.</p>
+        <button type="button" class="auto-btn" id="autofillBtn">✨ 지난 답변에서 자동으로 채우기</button>
+        <p class="auto-msg" id="autofillMsg" hidden></p>
         <div class="field">
           <label for="policyShipping">배송</label>
           <textarea id="policyShipping" rows="2" placeholder="예: 오후 2시 전 주문 시 당일 출고, 배송비 3,000원 (5만원 이상 무료)"></textarea>
@@ -188,6 +202,10 @@
         <div class="head-row">
           <h2>상품별 정보</h2>
           <button type="button" class="add-btn" id="kbNewBtn">+ 상품 추가</button>
+        </div>
+        <div id="draftSection" hidden>
+          <p class="draft-head">AI가 찾은 상품 정보 <small>아직 저장 안 됨 · 눌러서 확인 후 저장</small></p>
+          <div id="draftList"></div>
         </div>
         <div class="knowledge-list" id="knowledgeEntryList"></div>
 
