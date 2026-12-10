@@ -13,6 +13,7 @@ import {
   upgradeUserSubscription,
 } from './db.js';
 import { getFunnelSummary } from './analytics.js';
+import { isOwnerUser } from './owner-filter.js';
 import { getPlan, listPaidPlans, normalizePaidPlanId } from './plans.js';
 import {
   cancelUserSubscriptionAtPeriodEnd,
@@ -48,7 +49,12 @@ function formatAdminUser(user, period = currentPeriod()) {
 
 export function getAdminDashboard() {
   const period = currentPeriod();
-  const users = listAllUsers();
+  const allUsers = listAllUsers();
+  // 사장님(내) 계정은 숫자와 목록에서 빼고, 되돌릴 수 있게 따로 준다
+  const ownerUsers = allUsers
+    .filter((u) => isOwnerUser(u.id))
+    .map((u) => ({ id: u.id, email: u.email, displayName: u.display_name || null }));
+  const users = allUsers.filter((u) => !isOwnerUser(u.id));
   const lifetimeByUser = getUsageChannelByUser();
   const rows = users.map((user) => {
     const row = formatAdminUser(user, period);
@@ -102,7 +108,7 @@ export function getAdminDashboard() {
     },
     funnel,
     installs: listAnalyticsInstalls(200),
-    replyLogs: listReplyLogDaily(200).map((row) => ({
+    replyLogs: listReplyLogDaily(400).filter((row) => !isOwnerUser(row.user_id)).slice(0, 200).map((row) => ({
       day: row.day,
       userId: row.user_id,
       email: row.email || null,
@@ -118,7 +124,7 @@ export function getAdminDashboard() {
       replyLimit: plan.replyLimit,
       toneLimit: plan.toneLimit,
     })),
-    recentOrders: listRecentBillingOrders(30).map((order) => ({
+    recentOrders: listRecentBillingOrders(60).filter((order) => !isOwnerUser(order.user_id)).slice(0, 30).map((order) => ({
       id: order.id,
       userId: order.user_id,
       email: order.email,
@@ -133,6 +139,7 @@ export function getAdminDashboard() {
       orderName: order.order_name,
     })),
     users: rows,
+    ownerUsers,
   };
 }
 

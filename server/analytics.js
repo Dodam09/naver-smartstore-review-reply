@@ -7,7 +7,7 @@ import {
   linkAnalyticsInstallUser,
   upsertAnalyticsInstall,
 } from './db.js';
-import { addOwners, dataDir as ownerDataDir, isOwnerInstall, isOwnerUser } from './owner-filter.js';
+import { addOwners, dataDir as ownerDataDir, isOwnerInstall, isOwnerUser, removeOwners } from './owner-filter.js';
 
 const ALLOWED_EVENTS = new Set([
   'install',
@@ -126,4 +126,28 @@ export function backupAndResetAnalytics({ dataDir = ownerDataDir(), now = new Da
 
 export function getFunnelSummary() {
   return getAnalyticsFunnel();
+}
+
+/**
+ * 관리자 화면에서 한 사람을 「내 기록」으로 표시하거나 되돌린다.
+ * 계정이면 그 계정으로 로그인한 PC까지 함께 묶는다. 기록은 지우지 않고 숨기기만 한다.
+ */
+export function setOwnerMark({ userId = null, installId = null, on = true } = {}) {
+  const uid = Number(userId) || null;
+  const iid = String(installId || '').trim() || null;
+  if (!uid && !iid) throw new Error('계정 또는 설치 ID가 필요합니다.');
+  const db = getDb();
+  const installIds = new Set(iid ? [iid] : []);
+  const userIds = new Set(uid ? [uid] : []);
+  if (uid) {
+    for (const r of db.prepare('SELECT install_id FROM analytics_installs WHERE user_id = ?').all(uid)) installIds.add(r.install_id);
+  }
+  if (iid) {
+    const r = db.prepare('SELECT user_id FROM analytics_installs WHERE install_id = ?').get(iid);
+    if (r?.user_id) userIds.add(Number(r.user_id));
+  }
+  const args = { userIds: [...userIds], installIds: [...installIds] };
+  if (on) addOwners(args);
+  else removeOwners(args);
+  return { on: !!on, users: args.userIds.length, installs: args.installIds.length };
 }
