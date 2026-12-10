@@ -128,6 +128,28 @@
       background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 15px; font-weight: 700; text-align: left;
     }
     .pending-notice .arrow { font-size: 20px; }
+    .lines { display: grid; gap: 6px; }
+    .line-row { position: relative; display: flex; align-items: flex-start; }
+    .line-row::before {
+      content: ""; position: absolute; left: 14px; top: 20px; width: 5px; height: 5px; border-radius: 50%;
+      background: var(--ss-faint);
+    }
+    .line-row textarea {
+      min-height: 44px; padding: 11px 40px 11px 28px; resize: none; field-sizing: content; max-height: 200px;
+    }
+    .line-row textarea.ai-filled { background: #fffbeb; border-color: var(--ss-warn-line); }
+    .line-row.ai::before { background: var(--ss-warn); }
+    .line-del {
+      position: absolute; right: 6px; top: 7px; width: 30px; height: 30px; border: 0; border-radius: 50%;
+      background: transparent; color: var(--ss-faint); font-size: 18px; line-height: 1;
+    }
+    .line-del:hover { background: var(--ss-fill); color: var(--ss-danger); }
+    .line-row:only-of-type textarea:placeholder-shown + .line-del { display: none; }
+    .line-add {
+      justify-self: start; border: 0; background: none; padding: 6px 2px; color: var(--ss-green-strong);
+      font-size: 14px; font-weight: 700;
+    }
+    .line-add:hover { text-decoration: underline; }
     .auto-btn {
       display: block; width: 100%; height: 46px; margin: 0 0 4px; border: 1.5px solid var(--ss-green);
       border-radius: var(--ss-radius); background: var(--ss-surface); color: var(--ss-green-strong);
@@ -166,24 +188,28 @@
       <section class="card">
         <p class="using" id="knowledgeSummary">불러오는 중…</p>
         <h2>배송·교환·환불 정책</h2>
-        <p class="lead">적어 두면 AI가 문의 답변에 그대로 써요. 아는 것만 적으세요.</p>
+        <p class="lead">한 줄에 한 가지씩 적으세요. AI가 질문에 맞는 줄을 골라 답해요.</p>
         <button type="button" class="auto-btn" id="autofillBtn">✨ 지난 답변에서 자동으로 채우기</button>
         <p class="auto-msg" id="autofillMsg" hidden></p>
         <div class="field">
-          <label for="policyShipping">배송</label>
-          <textarea id="policyShipping" rows="2" placeholder="예: 오후 2시 전 주문 시 당일 출고, 배송비 3,000원 (5만원 이상 무료)"></textarea>
+          <label id="policyShippingLabel">배송</label>
+          <textarea id="policyShipping" class="line-source" hidden placeholder="예: 기본 배송비 3,000원 (5만원 이상 무료)"></textarea>
+          <div class="lines" data-lines-for="policyShipping" aria-labelledby="policyShippingLabel"></div>
         </div>
         <div class="field">
-          <label for="policyExchange">교환·반품</label>
-          <textarea id="policyExchange" rows="2" placeholder="예: 받은 날부터 7일 이내, 사용하지 않은 상품만"></textarea>
+          <label id="policyExchangeLabel">교환·반품</label>
+          <textarea id="policyExchange" class="line-source" hidden placeholder="예: 받은 날부터 7일 이내, 사용하지 않은 상품만"></textarea>
+          <div class="lines" data-lines-for="policyExchange" aria-labelledby="policyExchangeLabel"></div>
         </div>
         <div class="field">
-          <label for="policyRefund">환불</label>
-          <textarea id="policyRefund" rows="2" placeholder="예: 반품 상품 확인 후 2~3일 안에 환불"></textarea>
+          <label id="policyRefundLabel">환불</label>
+          <textarea id="policyRefund" class="line-source" hidden placeholder="예: 반품 상품 확인 후 2~3일 안에 환불"></textarea>
+          <div class="lines" data-lines-for="policyRefund" aria-labelledby="policyRefundLabel"></div>
         </div>
         <div class="field">
-          <label for="policyCs">고객센터</label>
-          <textarea id="policyCs" rows="2" placeholder="예: 평일 10시~17시, 점심 12시~13시"></textarea>
+          <label id="policyCsLabel">고객센터</label>
+          <textarea id="policyCs" class="line-source" hidden placeholder="예: 평일 10시~17시, 점심 12시~13시"></textarea>
+          <div class="lines" data-lines-for="policyCs" aria-labelledby="policyCsLabel"></div>
         </div>
         <button type="button" class="big-btn" id="policySaveBtn">저장</button>
         <div class="saved-msg" id="policySaved" role="status"></div>
@@ -302,6 +328,7 @@
   <script src="config.local.js"></script>
   <script src="lib/ai-proxy.js"></script>
   <script src="lib/knowledge-manage.js"></script>
+  <script src="lib/policy-lines.js"></script>
   <script src="knowledge-manage-page.js"></script>
 </body>
 </html>

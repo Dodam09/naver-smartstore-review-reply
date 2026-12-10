@@ -124,6 +124,7 @@
       set('policyRefund', p.refund);
       set('policyCs', p.customerService);
     } catch (_) {}
+    window.PolicyLines?.renderAll();
   }
 
   async function fillProductKnowledgeForm(productNo) {
@@ -248,6 +249,7 @@
       });
       setInline('policySaved', SAVED_TEXT);
       POLICY_FIELD_IDS.forEach((id) => markAiFilled(id, false));
+      window.PolicyLines?.renderAll();
       setAutofillMsg('');
       if (window.KnowledgeManage?.refresh) void window.KnowledgeManage.refresh();
     } catch (err) {
@@ -380,6 +382,7 @@
         markAiFilled(id, true);
         filled += 1;
       });
+      window.PolicyLines?.renderAll();
       productDrafts = (res.draft?.products || []).filter((p) => p && (p.productNo || p.productName));
       renderDrafts();
       const lines = [];
