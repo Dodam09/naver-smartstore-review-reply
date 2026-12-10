@@ -237,11 +237,27 @@
     .auto-count input { width: 58px; height: 34px; padding: 0 8px; text-align: center; font-weight: 700; }
     .auto-btn.sub { border-color: var(--ss-line-strong); color: var(--ss-ink-2); margin: 0; }
     .auto-btn.sub:hover:not(:disabled) { background: var(--ss-surface-2); }
-    .pick-panel { margin-top: 12px; padding: 16px; border-radius: var(--ss-radius-lg); background: var(--ss-surface-2); box-shadow: inset 0 0 0 1px var(--ss-line); }
-    .pick-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .pick-head span { color: var(--ss-muted); font-size: 13px; font-weight: 600; }
-    .pick-tools { display: flex; gap: 14px; margin: 6px 0 10px; }
-    .pick-list { display: grid; gap: 6px; max-height: 420px; overflow: auto; padding: 2px; }
+    .pick-panel {
+      position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column;
+      background: var(--ss-bg, #f6f6f7);
+    }
+    .pick-panel[hidden] { display: none !important; }
+    body.picking { overflow: hidden; }
+    .pick-top, .pick-bottom { flex: 0 0 auto; background: var(--ss-surface); }
+    .pick-top { border-bottom: 1px solid var(--ss-line); }
+    .pick-bottom { border-top: 1px solid var(--ss-line); }
+    .pick-inner { width: 100%; max-width: 860px; margin: 0 auto; padding: 16px 24px; }
+    .pick-bottom .pick-inner { display: flex; gap: 10px; align-items: center; }
+    .pick-bottom .big-btn { flex: 1; margin: 0; }
+    .pick-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pick-head strong { font-size: 18px; }
+    .pick-head span { color: var(--ss-muted); font-size: 14px; font-weight: 600; }
+    .pick-tools { display: flex; gap: 14px; margin: 8px 0 0; }
+    .pick-list {
+      flex: 1 1 auto; overflow-y: auto; display: grid; align-content: start; gap: 8px;
+      width: 100%; max-width: 860px; margin: 0 auto; padding: 16px 24px;
+    }
+    .pick-close { height: 52px; padding: 0 20px; border: 1px solid var(--ss-line-strong); border-radius: var(--ss-radius); background: var(--ss-surface); font-weight: 700; color: var(--ss-ink-2); }
     .pick-item {
       display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 12px 14px;
       border-radius: var(--ss-radius); background: var(--ss-surface); box-shadow: inset 0 0 0 1px var(--ss-line); cursor: pointer;
@@ -249,8 +265,8 @@
     .pick-item:has(input:checked) { background: var(--ss-green-soft); box-shadow: inset 0 0 0 1.5px var(--ss-green); }
     .pick-item:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
     .pick-item input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ss-green); }
-    .pick-q { font-weight: 700; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .pick-a { margin-top: 4px; color: var(--ss-muted); font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .pick-q { font-weight: 700; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .pick-a { margin-top: 6px; color: var(--ss-ink-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
     .pick-p { margin-top: 4px; color: var(--ss-faint); font-size: 12px; }
     .auto-msg { margin: 10px 0 0; padding: 12px 14px; border-radius: var(--ss-radius); background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 14px; font-weight: 600; line-height: 1.5; white-space: pre-wrap; }
     .auto-msg.ok { background: var(--ss-green-soft); color: var(--ss-green-strong); }
@@ -258,7 +274,8 @@
     .draft-head { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
     .draft-head small { font-weight: 500; font-size: 13px; color: var(--ss-muted); margin-left: 4px; }
     #draftSection { margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--ss-line-2); }
-    .kb-product-card.draft { background: #fffbeb; box-shadow: inset 0 0 0 1px var(--ss-warn-line); }
+    .kb-product-card.is-draft { background: #fffbeb; box-shadow: inset 0 0 0 1px var(--ss-warn-line); }
+    .kb-product-card.is-draft:hover { box-shadow: inset 0 0 0 1.5px var(--ss-warn); }
   </style>
   <link rel="stylesheet" href="lib/theme.css" />
 </head>
@@ -335,18 +352,23 @@
           <button type="button" class="auto-btn sub" id="pickBtn">☑ 지난 답변에서 골라서 채우기</button>
         </div>
         <p class="auto-msg" id="autofillMsg" hidden></p>
-        <div class="pick-panel" id="pickPanel" hidden>
-          <div class="pick-head">
-            <strong>채울 때 쓸 답변을 고르세요</strong>
-            <span id="pickCount">0개 선택 · 최대 30개</span>
-          </div>
-          <div class="pick-tools">
-            <button type="button" class="text-btn" id="pickAllBtn">위에서부터 30개 선택</button>
-            <button type="button" class="text-btn" id="pickNoneBtn">모두 해제</button>
-          </div>
+        <div class="pick-panel" id="pickPanel" role="dialog" aria-modal="true" hidden>
+          <div class="pick-top"><div class="pick-inner">
+            <div class="pick-head">
+              <strong>채울 때 쓸 답변을 고르세요</strong>
+              <span id="pickCount">0개 선택 · 최대 30개</span>
+            </div>
+            <div class="pick-tools">
+              <button type="button" class="text-btn" id="pickAllBtn">위에서부터 30개 선택</button>
+              <button type="button" class="text-btn" id="pickNoneBtn">모두 해제</button>
+            </div>
+          </div></div>
           <div class="pick-list" id="pickList"></div>
-          <button type="button" class="big-btn" id="pickApplyBtn" disabled>선택한 답변으로 채우기</button>
-          <div class="editor-foot"><button type="button" class="text-btn" id="pickCloseBtn">닫기</button></div>
+          <div class="pick-bottom"><div class="pick-inner">
+            <button type="button" class="pick-close" id="pickCloseBtn">닫기</button>
+            <button type="button" class="big-btn" id="pickApplyBtn" disabled>선택한 답변으로 채우기</button>
+          </div></div>
+        </div>
         </div>
         </div>
       </section>

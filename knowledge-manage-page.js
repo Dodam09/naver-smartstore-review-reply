@@ -416,7 +416,7 @@
       .map((d, i) => {
         const name = d.productName || (d.productNo ? `상품번호 ${d.productNo}` : '이름 모르는 상품');
         const meta = d.productNo ? `상품번호 ${d.productNo}` : '상품번호를 적어야 저장돼요';
-        return `<button type="button" class="kb-product-card draft" data-draft-index="${i}">
+        return `<button type="button" class="kb-product-card is-draft" data-draft-index="${i}">
           <div class="kb-product-name">${escapeText(name)}</div>
           <div class="kb-product-meta">${escapeText(meta)}</div>
         </button>`;
@@ -517,6 +517,11 @@
     setInline('policySaved', '');
   }
 
+  function setPickerOpen(open) {
+    if ($('pickPanel')) $('pickPanel').hidden = !open;
+    document.body.classList.toggle('picking', open);
+  }
+
   function readCount() {
     const el = $('autofillCount');
     let n = Math.round(Number(el?.value) || 20);
@@ -530,7 +535,7 @@
     if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
     const count = readCount();
     setAutoBusy(true);
-    if ($('pickPanel')) $('pickPanel').hidden = true;
+    setPickerOpen(false);
     setAutofillMsg(`판매자센터에서 최근 답변 ${count}개를 읽고 있어요. 1~2분 걸릴 수 있어요…`);
     try {
       applyDraft(await sendJob('KNOWLEDGE_AUTOFILL_FROM_SELLER_JOB', { count }));
@@ -592,7 +597,7 @@
       if (!pickPairs.length) throw new Error('답변한 문의를 찾지 못했어요.');
       setAutofillMsg('');
       renderPickList();
-      if ($('pickPanel')) $('pickPanel').hidden = false;
+      setPickerOpen(true);
     } catch (err) {
       setAutofillMsg(friendlyError(err));
     } finally {
@@ -607,7 +612,7 @@
     setAutofillMsg(`고른 답변 ${chosen.length}개로 채우고 있어요…`);
     try {
       applyDraft(await sendJob('KNOWLEDGE_AUTOFILL_FROM_SELLER_JOB', { pairs: chosen }));
-      if ($('pickPanel')) $('pickPanel').hidden = true;
+      setPickerOpen(false);
     } catch (err) {
       setAutofillMsg(friendlyError(err));
     } finally {
@@ -645,6 +650,9 @@
     document.querySelectorAll('.tab[data-tab]').forEach((t) =>
       t.addEventListener('click', () => showTab(t.getAttribute('data-tab')))
     );
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !$('pickPanel')?.hidden) setPickerOpen(false);
+    });
     document.addEventListener('policylines:change', () => {
       updateTabMarks();
       updateTabState();
@@ -666,7 +674,7 @@
     $('pickBtn')?.addEventListener('click', () => void openPicker());
     $('pickApplyBtn')?.addEventListener('click', () => void applyPicked());
     $('pickCloseBtn')?.addEventListener('click', () => {
-      if ($('pickPanel')) $('pickPanel').hidden = true;
+      setPickerOpen(false);
     });
     $('pickAllBtn')?.addEventListener('click', () => {
       document.querySelectorAll('#pickList input[type="checkbox"]').forEach((box, i) => {
