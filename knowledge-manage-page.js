@@ -79,10 +79,46 @@
     const products = name === 'products';
     if ($('viewPolicy')) $('viewPolicy').hidden = products;
     if ($('viewProducts')) $('viewProducts').hidden = !products;
-    $('backPolicyBtn')?.classList.toggle('on', !products);
-    $('goProductsBtn')?.classList.toggle('on', products);
+    if (products) setActiveTab('products');
+    else if (!document.querySelector('.tab.on:not(#goProductsBtn)')) setActiveTab('policyShipping');
     setPageStatus('');
     window.scrollTo({ top: 0 });
+  }
+
+  const POLICY_TAB_NAMES = {
+    policyShipping: '배송',
+    policyExchange: '교환·반품',
+    policyRefund: '환불',
+    policyCs: '고객센터',
+  };
+
+  function setActiveTab(name) {
+    document.querySelectorAll('.tab[data-tab]').forEach((t) => t.classList.toggle('on', t.getAttribute('data-tab') === name));
+  }
+
+  // 위쪽 탭 하나 = 한 가지 정보
+  function showTab(name) {
+    if (name === 'products') {
+      showView('products');
+      return;
+    }
+    setActiveTab(name);
+    showView('policy');
+    document.querySelectorAll('.policy-field').forEach((f) => {
+      f.hidden = f.getAttribute('data-policy') !== name;
+    });
+    if ($('policyTitle')) $('policyTitle').textContent = POLICY_TAB_NAMES[name] || '';
+  }
+
+  // 탭 옆 숫자(적은 줄 수)와 노란 점(AI가 채운 칸)
+  function updateTabMarks() {
+    Object.keys(POLICY_TAB_NAMES).forEach((id) => {
+      const src = $(id);
+      const n = String(src?.value || '').split(String.fromCharCode(10)).filter((l) => l.trim()).length;
+      const label = document.querySelector(`[data-tab-n="${id}"]`);
+      if (label) label.textContent = n ? String(n) : '';
+      document.querySelector(`.tab[data-tab="${id}"]`)?.classList.toggle('ai', !!src?.classList.contains('ai-filled'));
+    });
   }
 
   function showEditor(on) {
@@ -384,6 +420,7 @@
     ];
     let filled = 0;
     let kept = 0;
+    const filledNames = [];
     pairs.forEach(([id, value]) => {
       const el = $(id);
       const v = String(value || '').trim();
@@ -395,12 +432,13 @@
       el.value = v;
       markAiFilled(id, true);
       filled += 1;
+      filledNames.push(POLICY_TAB_NAMES[id]);
     });
     window.PolicyLines?.renderAll();
     productDrafts = (res.draft?.products || []).filter((p) => p && (p.productNo || p.productName));
     renderDrafts();
     const lines = [];
-    if (filled) lines.push(`AI가 노란 칸 ${filled}개를 채웠어요. 맞는지 보고 [저장]을 누르세요.`);
+    if (filled) lines.push(`AI가 ${filledNames.join('·')} 탭을 채웠어요(노란 점). 탭마다 확인하고 [저장]을 누르세요.`);
     else lines.push('정책으로 채울 내용을 찾지 못했어요.');
     if (kept) lines.push(`이미 적은 칸 ${kept}개는 그대로 뒀어요.`);
     if (productDrafts.length) lines.push(`상품 정보 ${productDrafts.length}개도 찾았어요. 위쪽 [상품별 정보]에서 확인하세요.`);
@@ -533,8 +571,10 @@
       seedBtn.addEventListener('click', () => void seedAmilyExampleKnowledge());
     }
     $('kbNewBtn')?.addEventListener('click', startNewProduct);
-    $('goProductsBtn')?.addEventListener('click', () => showView('products'));
-    $('backPolicyBtn')?.addEventListener('click', () => showView('policy'));
+    document.querySelectorAll('.tab[data-tab]').forEach((t) =>
+      t.addEventListener('click', () => showTab(t.getAttribute('data-tab')))
+    );
+    document.addEventListener('policylines:change', updateTabMarks);
     $('pendingNotice')?.addEventListener('click', () => showView('products'));
     $('autofillBtn')?.addEventListener('click', () => void autofillFromPastAnswers());
     $('pickBtn')?.addEventListener('click', () => void openPicker());

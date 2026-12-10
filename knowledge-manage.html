@@ -87,15 +87,25 @@
     .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ss-fill); }
     .tab {
       position: relative; border: 0; border-radius: 9px; background: transparent; color: var(--ss-muted);
-      height: 38px; padding: 0 18px; font-size: 15px; font-weight: 700; white-space: nowrap;
+      height: 38px; padding: 0 14px; font-size: 15px; font-weight: 700; white-space: nowrap;
     }
     .tab:hover { color: var(--ss-ink); }
     .tab.on { background: var(--ss-surface); color: var(--ss-ink); box-shadow: var(--ss-shadow-1); }
+    .tab-n { margin-left: 5px; color: var(--ss-faint); font-size: 13px; font-weight: 700; }
+    .tab.on .tab-n { color: var(--ss-green-strong); }
+    .tab.ai::after {
+      content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--ss-warn);
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .policy-field { margin-top: 0; }
+    .auto-wrap { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--ss-line-2); }
+    .auto-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+    .auto-title small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--ss-muted); }
     .tab-badge {
       display: inline-block; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px;
       background: var(--ss-warn); color: #fff; font-size: 12px; line-height: 20px; text-align: center; vertical-align: 1px;
     }
-    @media (max-width: 720px) { .top h1 { display: none; } .tab { padding: 0 12px; } }
+    @media (max-width: 1000px) { .top h1 { display: none; } .tab { padding: 0 10px; font-size: 14px; } }
     .line-more {
       justify-self: start; border: 0; background: none; padding: 4px 2px; color: var(--ss-muted);
       font-size: 14px; font-weight: 700;
@@ -218,8 +228,11 @@
       <h1>상품·정책 정보</h1>
     </div>
     <nav class="tabs" aria-label="화면 고르기">
-      <button type="button" class="tab on" id="backPolicyBtn">배송·교환·환불</button>
-      <button type="button" class="tab" id="goProductsBtn">상품별 정보<span class="tab-badge" id="pendingBadge" hidden></span></button>
+      <button type="button" class="tab on" id="backPolicyBtn" data-tab="policyShipping">배송<span class="tab-n" data-tab-n="policyShipping"></span></button>
+      <button type="button" class="tab" data-tab="policyExchange">교환·반품<span class="tab-n" data-tab-n="policyExchange"></span></button>
+      <button type="button" class="tab" data-tab="policyRefund">환불<span class="tab-n" data-tab-n="policyRefund"></span></button>
+      <button type="button" class="tab" data-tab="policyCs">고객센터<span class="tab-n" data-tab-n="policyCs"></span></button>
+      <button type="button" class="tab" id="goProductsBtn" data-tab="products">상품별 정보<span class="tab-badge" id="pendingBadge" hidden></span></button>
     </nav>
     <button type="button" class="plain-btn" id="pageCloseBtn">닫기</button>
   </div>
@@ -236,8 +249,32 @@
       </button>
       <section class="card">
         <p class="using" id="knowledgeSummary">불러오는 중…</p>
-        <h2>배송·교환·환불 정책</h2>
-        <p class="lead">한 줄에 한 가지씩 적으세요. AI가 질문에 맞는 줄을 골라 답해요.</p>
+        <h2 id="policyTitle">배송</h2>
+        <p class="lead">모든 상품에 똑같이 적용돼요. 한 줄에 한 가지씩 적으세요.</p>
+        <div class="field policy-field" data-policy="policyShipping">
+          <label id="policyShippingLabel" class="sr-only">배송</label>
+          <textarea id="policyShipping" class="line-source" hidden placeholder="예: 기본 배송비 3,000원 (5만원 이상 무료)"></textarea>
+          <div class="lines" data-lines-for="policyShipping" aria-labelledby="policyShippingLabel"></div>
+        </div>
+        <div class="field policy-field" data-policy="policyExchange" hidden>
+          <label id="policyExchangeLabel" class="sr-only">교환·반품</label>
+          <textarea id="policyExchange" class="line-source" hidden placeholder="예: 받은 날부터 7일 이내, 사용하지 않은 상품만"></textarea>
+          <div class="lines" data-lines-for="policyExchange" aria-labelledby="policyExchangeLabel"></div>
+        </div>
+        <div class="field policy-field" data-policy="policyRefund" hidden>
+          <label id="policyRefundLabel" class="sr-only">환불</label>
+          <textarea id="policyRefund" class="line-source" hidden placeholder="예: 반품 상품 확인 후 2~3일 안에 환불"></textarea>
+          <div class="lines" data-lines-for="policyRefund" aria-labelledby="policyRefundLabel"></div>
+        </div>
+        <div class="field policy-field" data-policy="policyCs" hidden>
+          <label id="policyCsLabel" class="sr-only">고객센터</label>
+          <textarea id="policyCs" class="line-source" hidden placeholder="예: 평일 10시~17시, 점심 12시~13시"></textarea>
+          <div class="lines" data-lines-for="policyCs" aria-labelledby="policyCsLabel"></div>
+        </div>
+        <button type="button" class="big-btn" id="policySaveBtn">저장</button>
+        <div class="saved-msg" id="policySaved" role="status"></div>
+        <div class="auto-wrap">
+          <p class="auto-title">지난 답변으로 채우기 <small>네 칸을 한 번에 채워요. 저장 전에 확인하세요.</small></p>
         <div class="auto-box">
           <div class="auto-row">
             <button type="button" class="auto-btn" id="autofillBtn">✨ 최근 답변으로 자동 채우기</button>
@@ -260,28 +297,7 @@
           <button type="button" class="big-btn" id="pickApplyBtn" disabled>선택한 답변으로 채우기</button>
           <div class="editor-foot"><button type="button" class="text-btn" id="pickCloseBtn">닫기</button></div>
         </div>
-        <div class="field">
-          <label id="policyShippingLabel">배송</label>
-          <textarea id="policyShipping" class="line-source" hidden placeholder="예: 기본 배송비 3,000원 (5만원 이상 무료)"></textarea>
-          <div class="lines" data-lines-for="policyShipping" aria-labelledby="policyShippingLabel"></div>
         </div>
-        <div class="field">
-          <label id="policyExchangeLabel">교환·반품</label>
-          <textarea id="policyExchange" class="line-source" hidden placeholder="예: 받은 날부터 7일 이내, 사용하지 않은 상품만"></textarea>
-          <div class="lines" data-lines-for="policyExchange" aria-labelledby="policyExchangeLabel"></div>
-        </div>
-        <div class="field">
-          <label id="policyRefundLabel">환불</label>
-          <textarea id="policyRefund" class="line-source" hidden placeholder="예: 반품 상품 확인 후 2~3일 안에 환불"></textarea>
-          <div class="lines" data-lines-for="policyRefund" aria-labelledby="policyRefundLabel"></div>
-        </div>
-        <div class="field">
-          <label id="policyCsLabel">고객센터</label>
-          <textarea id="policyCs" class="line-source" hidden placeholder="예: 평일 10시~17시, 점심 12시~13시"></textarea>
-          <div class="lines" data-lines-for="policyCs" aria-labelledby="policyCsLabel"></div>
-        </div>
-        <button type="button" class="big-btn" id="policySaveBtn">저장</button>
-        <div class="saved-msg" id="policySaved" role="status"></div>
       </section>
 
     </div>
