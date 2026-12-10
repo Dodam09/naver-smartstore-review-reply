@@ -209,6 +209,25 @@
     ['extra', '자주 묻는 것'],
   ];
   let readTarget = null;
+  const DATE_TAG_RE = /^\[(\d{4}-\d{2}-\d{2})?\s*~\s*(\d{4}-\d{2}-\d{2})?\]\s*/;
+
+  function todayStr() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function lineStatusOf(from, to) {
+    const t = todayStr();
+    if (from && t < from) return 'upcoming';
+    if (to && t > to) return 'ended';
+    return 'active';
+  }
+
+  function shortRange(from, to) {
+    const f = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
+    return `${f(from)}~${f(to)}`;
+  }
 
   // 상품 하나를 읽기 모양으로 (적은 칸만). kind: saved | draft
   function showProductRead(target) {
@@ -234,7 +253,31 @@
       const dt = document.createElement('dt');
       dt.textContent = label;
       const dd = document.createElement('dd');
-      dd.textContent = String(p[k]).trim();
+      const lines = String(p[k]).split(String.fromCharCode(10)).map((l) => l.trim()).filter(Boolean);
+      if (k === 'detailDescription' || (lines.length < 2 && !DATE_TAG_RE.test(lines[0] || ''))) {
+        dd.textContent = String(p[k]).trim();
+      } else {
+        const ul = document.createElement('ul');
+        ul.className = 'read-lines';
+        lines.forEach((line) => {
+          const m = DATE_TAG_RE.exec(line);
+          const li = document.createElement('li');
+          const t = document.createElement('span');
+          t.className = 't';
+          t.textContent = m ? line.slice(m[0].length) : line;
+          li.append(t);
+          if (m) {
+            const st = lineStatusOf(m[1] || '', m[2] || '');
+            li.classList.add(st);
+            const badge = document.createElement('span');
+            badge.className = `line-status ${st}`;
+            badge.textContent = `${{ active: '적용 중', upcoming: '예정', ended: '끝남' }[st]} · ${shortRange(m[1], m[2])}`;
+            li.append(badge);
+          }
+          ul.append(li);
+        });
+        dd.append(ul);
+      }
       row.append(dt, dd);
       rows.append(row);
     });
@@ -307,6 +350,7 @@
     setFormTitle('');
     setPageStatus('');
     setInline('kbStatus', '');
+    window.PolicyLines?.renderAll();
     showEditor(true);
     $('kbProductNo')?.focus();
   }
@@ -409,9 +453,7 @@
       if ($('kbExtra')) $('kbExtra').value = item.extra || '';
       setInline('kbStatus', '');
       setFormTitle(item.productName || productNo);
-      if ($('kbMore')) {
-        $('kbMore').open = MORE_FIELD_IDS.some((id) => String($(id)?.value || '').trim());
-      }
+      window.PolicyLines?.renderAll();
     } catch (err) {
       setInline('kbStatus', err.message || String(err), true);
     }
@@ -559,7 +601,7 @@
       else el.value = String(d[key] || '');
       markAiFilled(id, !!el.value);
     });
-    if ($('kbMore')) $('kbMore').open = MORE_FIELD_IDS.some((id) => String($(id)?.value || '').trim());
+    window.PolicyLines?.renderAll();
     setFormTitle('AI가 찾은 정보 · 확인 후 저장하세요');
     document.querySelectorAll('.kb-product-card.active').forEach((el) => el.classList.remove('active'));
     document.querySelector(`[data-draft-index="${index}"]`)?.classList.add('active');

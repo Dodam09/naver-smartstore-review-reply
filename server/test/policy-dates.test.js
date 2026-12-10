@@ -29,3 +29,13 @@ test('policy-dates: only today lines reach the reply, tags removed', () => {
   assert.equal(policies.shipping.includes('[2026-12-24'), true);
   assert.equal(filterDatedPolicyLines(null), null);
 });
+
+test('policy-dates: product lines filtered by today', async () => {
+  const { filterDatedProductLines } = await import('../policy-dates.js');
+  const item = { productNo: '1', productName: '[2020-01-01~2020-01-02] 이름은 그대로', cautions: '늘 주의\n[~2026-12-01] 지난 안내', extra: null };
+  const out = filterDatedProductLines(item, new Date('2026-12-25T03:00:00Z'));
+  assert.equal(out.cautions, '늘 주의');
+  assert.equal(out.productName, item.productName);
+  assert.equal(out.extra, null);
+  assert.equal(filterDatedProductLines(null), null);
+});

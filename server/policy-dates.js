@@ -43,3 +43,16 @@ export function filterDatedPolicyLines(policies, now = new Date()) {
   }
   return out;
 }
+
+const PRODUCT_KEYS = ['detailDescription', 'specs', 'usage', 'optionsCompat', 'cautions', 'extra'];
+
+/** 답글 생성용: 상품 정보도 오늘 적용되는 줄만 남긴다 (원본은 바꾸지 않는다). */
+export function filterDatedProductLines(item, now = new Date()) {
+  if (!item || typeof item !== 'object') return item;
+  const today = kstToday(now);
+  const out = { ...item };
+  for (const key of PRODUCT_KEYS) {
+    if (typeof out[key] === 'string') out[key] = filterDatedText(out[key], today);
+  }
+  return out;
+}

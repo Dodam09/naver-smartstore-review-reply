@@ -165,6 +165,12 @@
     .read-rows { margin: 0; border-top: 1px solid var(--ss-line-2); }
     .read-rows .kb-read-row { grid-template-columns: 120px 1fr; }
     .read-empty { margin: 16px 0; color: var(--ss-muted); }
+    .read-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+    .read-lines li { display: flex; gap: 8px; align-items: baseline; }
+    .read-lines li::before { content: '•'; color: var(--ss-faint); }
+    .read-lines li.ended span.t { color: var(--ss-faint); text-decoration: line-through; }
+    .read-lines .line-status { margin-left: auto; }
+    .split-detail .lines-scroll { max-height: none; }
     .read-actions { display: flex; gap: 8px; margin-top: 18px; }
     .read-actions .big-btn { flex: 1; margin: 0; }
     .read-edit {
@@ -481,29 +487,32 @@
             <label for="kbDetail">상품 소개</label>
             <textarea id="kbDetail" rows="2" placeholder="예: 책상용 소형 가습기. USB 충전, 6시간 사용."></textarea>
           </div>
-          <details class="more" id="kbMore">
-            <summary>더 적기 (사양·사용법·옵션·주의사항)</summary>
-            <div class="field">
-              <label for="kbSpecs">크기·용량·성분</label>
-              <textarea id="kbSpecs" rows="2" placeholder="예: 물통 300ml, 높이 15cm"></textarea>
-            </div>
-            <div class="field">
-              <label for="kbUsage">사용 방법</label>
-              <textarea id="kbUsage" rows="2" placeholder="예: 정수된 물만 사용"></textarea>
-            </div>
-            <div class="field">
-              <label for="kbOptions">옵션</label>
-              <textarea id="kbOptions" rows="2" placeholder="예: 화이트 / 핑크, 필터 2개 포함"></textarea>
-            </div>
-            <div class="field">
-              <label for="kbCautions">주의사항</label>
-              <textarea id="kbCautions" rows="2" placeholder="예: 아로마 오일 사용 불가"></textarea>
-            </div>
-            <div class="field">
-              <label for="kbExtra">그 밖에 자주 묻는 것</label>
-              <textarea id="kbExtra" rows="2" placeholder="예: 필터는 따로 판매해요"></textarea>
-            </div>
-          </details>
+          <p class="lead" style="margin:4px 0 12px;">한 줄에 한 가지씩. 📅로 기간을 정하면 그 기간에만 AI가 써요.</p>
+          <div class="field">
+            <label id="kbSpecsLabel">크기·용량·성분</label>
+            <textarea id="kbSpecs" class="line-source" hidden placeholder="예: 물통 300ml, 높이 15cm"></textarea>
+            <div class="lines" data-lines-for="kbSpecs" aria-labelledby="kbSpecsLabel"></div>
+          </div>
+          <div class="field">
+            <label id="kbUsageLabel">사용 방법</label>
+            <textarea id="kbUsage" class="line-source" hidden placeholder="예: 정수된 물만 사용"></textarea>
+            <div class="lines" data-lines-for="kbUsage" aria-labelledby="kbUsageLabel"></div>
+          </div>
+          <div class="field">
+            <label id="kbOptionsLabel">옵션</label>
+            <textarea id="kbOptions" class="line-source" hidden placeholder="예: 화이트 / 핑크, 필터 2개 포함"></textarea>
+            <div class="lines" data-lines-for="kbOptions" aria-labelledby="kbOptionsLabel"></div>
+          </div>
+          <div class="field">
+            <label id="kbCautionsLabel">주의사항</label>
+            <textarea id="kbCautions" class="line-source" hidden placeholder="예: 아로마 오일 사용 불가"></textarea>
+            <div class="lines" data-lines-for="kbCautions" aria-labelledby="kbCautionsLabel"></div>
+          </div>
+          <div class="field">
+            <label id="kbExtraLabel">그 밖에 자주 묻는 것</label>
+            <textarea id="kbExtra" class="line-source" hidden placeholder="예: 필터는 따로 판매해요"></textarea>
+            <div class="lines" data-lines-for="kbExtra" aria-labelledby="kbExtraLabel"></div>
+          </div>
           <button type="button" class="big-btn" id="kbSaveBtn">저장</button>
           <div class="saved-msg" id="kbStatus" role="status"></div>
           <div class="editor-foot">
