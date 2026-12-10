@@ -38,7 +38,7 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
-import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall } from './analytics.js';
+import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall, setOwnerMark } from './analytics.js';
 import { ownerCounts } from './owner-filter.js';
 import { buildJourneyReport, buildTodayInstalls } from './journey.js';
 import {
@@ -1045,6 +1045,16 @@ app.post('/api/admin/analytics/reset', requireAdmin, (req, res) => {
     res.json({ ok: true, ...backupAndResetAnalytics() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+// 한 사람을 「내 기록」으로 표시 / 되돌리기 (기록은 지우지 않고 숨김)
+app.post('/api/admin/owners', requireAdmin, (req, res) => {
+  try {
+    const { userId = null, installId = null, on = true } = req.body || {};
+    res.json({ ok: true, ...setOwnerMark({ userId, installId, on: on !== false }) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
   }
 });
 

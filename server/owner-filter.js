@@ -66,6 +66,21 @@ export function addOwners({ userIds = [], installIds = [] } = {}) {
   return changed;
 }
 
+/** 사장님 계정 · PC 빼기(다시 손님으로). 줄었으면 true */
+export function removeOwners({ userIds = [], installIds = [] } = {}) {
+  const c = load();
+  const before = c.userIds.size + c.installIds.size;
+  for (const u of userIds) c.userIds.delete(Number(u));
+  for (const i of installIds) c.installIds.delete(String(i || '').trim());
+  const changed = c.userIds.size + c.installIds.size !== before;
+  if (changed) save();
+  return changed;
+}
+
+export function ownerUserIds() {
+  return [...load().userIds];
+}
+
 export function ownerCounts() {
   const c = load();
   return { users: c.userIds.size, installs: c.installIds.size };
