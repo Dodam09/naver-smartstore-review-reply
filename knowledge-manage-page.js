@@ -293,6 +293,7 @@
     $('kbNewBtn')?.addEventListener('click', startNewProduct);
     $('goProductsBtn')?.addEventListener('click', () => showView('products'));
     $('backPolicyBtn')?.addEventListener('click', () => showView('policy'));
+    $('pendingNotice')?.addEventListener('click', () => showView('products'));
     // 고치기 시작하면 「저장했어요」를 지워서, 저장 안 된 상태를 저장됐다고 보이지 않게 한다
     POLICY_FIELD_IDS.forEach((id) => $(id)?.addEventListener('input', () => setInline('policySaved', '')));
     ['kbProductNo', ...PRODUCT_FIELD_IDS].forEach((id) =>

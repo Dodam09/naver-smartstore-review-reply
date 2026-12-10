@@ -6,6 +6,7 @@
   <title>AI 자동답글 · 상품·정책 정보</title>
   <style>
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { margin: 0; }
     body { font-size: 15px; color: var(--ss-ink); background: var(--ss-bg); }
 
@@ -117,9 +118,17 @@
 
     #knowledgeDetailCard { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--ss-line-2); }
     #knowledgeDetailMeta { color: var(--ss-muted); font-size: 13px; }
-    .row-btns { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
-    .row-btns .spacer { flex: 1; }
-    .row-btns .add-btn { height: 40px; }
+    .field label small { font-weight: 500; font-size: 13px; color: var(--ss-faint); margin-left: 4px; }
+    .question { margin: 8px 0 0; padding: 14px 16px; border-radius: var(--ss-radius); background: var(--ss-surface-2); box-shadow: inset 0 0 0 1px var(--ss-line-2); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+    .pending-product { margin: 8px 0 0; font-size: 14px; color: var(--ss-muted); }
+    .draft { margin: 0; color: var(--ss-muted); font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+    .pending-notice {
+      display: flex; align-items: center; justify-content: space-between; width: 100%;
+      margin: 0 0 16px; padding: 14px 18px; border: 0; border-radius: var(--ss-radius-lg);
+      background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 15px; font-weight: 700; text-align: left;
+    }
+    .pending-notice .arrow { font-size: 20px; }
+    .pending-notice[hidden] { display: none; }
   </style>
   <link rel="stylesheet" href="lib/theme.css" />
 </head>
@@ -138,6 +147,10 @@
   <main class="wrap">
     <!-- 첫 화면: 정책 -->
     <div id="viewPolicy">
+      <button type="button" class="pending-notice" id="pendingNotice" hidden>
+        <span id="pendingNoticeText">답을 모르는 질문이 있어요</span>
+        <span class="arrow" aria-hidden="true">›</span>
+      </button>
       <section class="card">
         <p class="using" id="knowledgeSummary">불러오는 중…</p>
         <h2>배송·교환·환불 정책</h2>
@@ -222,24 +235,42 @@
           </div>
         </div>
 
-        <!-- 확인이 필요한 질문 등 (있을 때만 목록에 보임) -->
+        <!-- 확인이 필요한 질문 · 자주 묻는 답변 -->
         <div id="knowledgeDetailCard" hidden>
-          <h2 id="knowledgeDetailTitle" style="font-size:17px;">선택한 항목</h2>
-          <div id="knowledgeDetailMeta"></div>
-          <div class="field">
-            <label for="knowledgeDetailContent">내용</label>
-            <textarea id="knowledgeDetailContent" rows="3"></textarea>
+          <div id="pendingBox" hidden>
+            <h2 style="font-size:17px;">고객 질문</h2>
+            <p class="question" id="pendingQuestion"></p>
+            <p class="pending-product" id="pendingProduct"></p>
+            <div class="field" id="pendingProductNoWrap" hidden>
+              <label for="pendingProductNo">상품번호 <small>알면 적으세요. 모르면 비워 두세요.</small></label>
+              <input id="pendingProductNo" type="text" inputmode="numeric" placeholder="예: 9373097375" />
+            </div>
+            <div class="field">
+              <label for="pendingAnswer">정답 <small>다음부터 AI가 이 내용으로 답해요</small></label>
+              <textarea id="pendingAnswer" rows="3" placeholder="예: 원료는 모두 국내산입니다."></textarea>
+            </div>
+            <details class="more">
+              <summary>AI가 썼던 임시 답글 보기</summary>
+              <p class="draft" id="pendingDraft"></p>
+            </details>
+          </div>
+          <div id="entryBox">
+            <h2 id="knowledgeDetailTitle" style="font-size:17px;">선택한 항목</h2>
+            <div id="knowledgeDetailMeta"></div>
+            <div class="field">
+              <label for="knowledgeDetailContent">내용</label>
+              <textarea id="knowledgeDetailContent" rows="3"></textarea>
+            </div>
           </div>
           <input id="knowledgeDetailValidFrom" type="hidden" />
           <input id="knowledgeDetailValidTo" type="hidden" />
-          <div class="row-btns">
-            <button type="button" class="add-btn" id="knowledgeSaveBtn">저장</button>
-            <button type="button" class="add-btn" id="knowledgeApproveBtn" hidden>맞아요, 답변에 사용</button>
-            <button type="button" class="plain-btn" id="knowledgeDismissBtn" hidden>무시</button>
-            <span class="spacer"></span>
+          <button type="button" class="big-btn" id="knowledgeSaveBtn">저장</button>
+          <button type="button" class="big-btn" id="knowledgeApproveBtn" hidden>저장</button>
+          <div class="saved-msg" id="knowledgeDetailStatus"></div>
+          <div class="editor-foot">
+            <button type="button" class="danger-btn" id="knowledgeDismissBtn" hidden>이 질문 무시하기</button>
             <button type="button" class="danger-btn" id="knowledgeDeleteBtn">삭제</button>
           </div>
-          <div class="saved-msg" id="knowledgeDetailStatus"></div>
         </div>
       </section>
     </div>
