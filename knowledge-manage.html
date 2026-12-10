@@ -148,6 +148,31 @@
     .kb-product-card:hover { box-shadow: inset 0 0 0 1px var(--ss-line-strong); }
     .kb-product-card.active { background: var(--ss-green-soft); box-shadow: inset 0 0 0 1.5px var(--ss-green); }
     .kb-product-name { font-weight: 700; line-height: 1.4; word-break: break-word; }
+    .kb-product-wrap { margin-bottom: 8px; }
+    .kb-product-wrap .kb-product-card { margin-bottom: 0; position: relative; padding-right: 40px; }
+    .kb-product-wrap .kb-product-card::after {
+      content: '›'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+      color: var(--ss-faint); font-size: 22px; transition: transform 0.15s;
+    }
+    .kb-product-wrap.open .kb-product-card { border-radius: var(--ss-radius) var(--ss-radius) 0 0; }
+    .kb-product-wrap.open .kb-product-card::after { transform: translateY(-50%) rotate(90deg); color: var(--ss-green-strong); }
+    .kb-product-wrap .kb-product-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kb-read {
+      padding: 4px 16px 14px; border-radius: 0 0 var(--ss-radius) var(--ss-radius);
+      background: var(--ss-surface); box-shadow: inset 0 0 0 1.5px var(--ss-green); margin-top: -1.5px;
+    }
+    .kb-read dl { margin: 0; }
+    .kb-read-row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ss-line-2); }
+    .kb-read-row dt { color: var(--ss-muted); font-size: 13px; font-weight: 700; padding-top: 1px; }
+    .kb-read-row dd { margin: 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+    .kb-read-empty { margin: 12px 0; color: var(--ss-muted); font-size: 14px; }
+    .kb-read-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; color: var(--ss-faint); font-size: 13px; }
+    .kb-edit-btn {
+      height: 36px; padding: 0 16px; border: 1px solid var(--ss-line-strong); border-radius: 8px;
+      background: var(--ss-surface); color: var(--ss-ink-2); font-weight: 700; font-size: 14px;
+    }
+    .kb-edit-btn:hover { background: var(--ss-surface-2); }
+    @media (max-width: 560px) { .kb-read-row { grid-template-columns: 1fr; gap: 2px; } }
     .kb-product-meta { margin-top: 2px; color: var(--ss-muted); font-size: 13px; }
 
     .editor { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--ss-line-2); }
