@@ -130,6 +130,7 @@ if (!fs.existsSync(packDir)) {
     'lib/ai-proxy.js',
     'welcome.html',
     'welcome.js',
+    'lib/feedback-card.js',
   ];
   const stale = [];
   for (const rel of syncFiles) {
