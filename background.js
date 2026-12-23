@@ -1200,7 +1200,7 @@ async function callGeminiText(_apiKey, _userText, _model, _options = {}) {
   );
 }
 
-async function generateReply(apiKey, systemPrompt, row, model, signal, revise = null) {
+async function generateReply(apiKey, systemPrompt, row, model, signal) {
   if (useAiProxy()) {
     const data = await postAiApi(
       '/api/generate-reply',
@@ -1209,7 +1209,6 @@ async function generateReply(apiKey, systemPrompt, row, model, signal, revise = 
         systemPrompt,
         row,
         model: model || CONFIG.GEMINI_MODEL,
-        ...(revise ? { revise } : {}),
       },
       signal
     );
@@ -1251,6 +1250,16 @@ function pickInquiryKnowledgeMeta(serverMeta) {
   };
 }
 
+/** 답글 고치기: 지금 답글과 부탁을 보내고, 고친 글과 판매자에게 할 안내를 받는다(사용량 1건) */
+async function reviseReply(channel, systemPrompt, row, revise) {
+  const data = await postAiApi('/api/generate-reply', { channel, systemPrompt, row, revise });
+  await trackAnalyticsEvent('generate_success', { channel });
+  const reply = scrubGeneratedReply(data.text);
+  if (!String(reply || '').trim()) throw new Error('답글을 고치지 못했어요. 다시 눌러 주세요.');
+  const session = await loadAuthSession().catch(() => null);
+  return { reply, notice: String(data.notice || ''), usage: session?.usage || null };
+}
+
 // 리뷰 답글 한 건 다시 만들기 — 같은 리뷰로 /api/generate-reply 를 한 번 더 부른다(사용량 1건).
 async function regenerateReviewDraftItem(payload = {}) {
   if (isRunning) throw new Error('답글을 만드는 중이에요. 끝난 뒤 다시 눌러 주세요.');
@@ -1287,7 +1296,9 @@ async function regenerateReviewDraftItem(payload = {}) {
   const check = await ensureReplyGenerationAllowed(1);
   if (!check.ok) throw new Error(check.message);
 
-  const reply = await generateReply(apiKey, systemPrompt, row, payload.model || CONFIG.GEMINI_MODEL, null, payload.revise || null);
+  if (payload.revise) return reviseReply('review', systemPrompt, row, payload.revise);
+
+  const reply = await generateReply(apiKey, systemPrompt, row, payload.model || CONFIG.GEMINI_MODEL, null);
   if (!String(reply || '').trim()) throw new Error('답글을 만들지 못했어요. 다시 눌러 주세요.');
   const session = await loadAuthSession().catch(() => null);
   return { reply, usage: session?.usage || null };
@@ -1331,15 +1342,8 @@ async function regenerateInquiryDraftItem(payload = {}) {
   const check = await ensureReplyGenerationAllowed(1);
   if (!check.ok) throw new Error(check.message);
 
-  // 고치기: 글만 바꾸고 판정 · 근거는 그대로 둔다 (저장은 화면이 한다)
-  if (payload.revise) {
-    const { text } = await generateInquiryReply(
-      apiKey, systemPrompt, row, payload.model || CONFIG.GEMINI_MODEL, null, [], payload.revise
-    );
-    if (!String(text || '').trim()) throw new Error('답글을 고치지 못했어요. 다시 눌러 주세요.');
-    const session = await loadAuthSession().catch(() => null);
-    return { reply: text, usage: session?.usage || null };
-  }
+  // 판정 · 근거는 그대로 두고 글만 바꾼다 (저장은 화면이 한다)
+  if (payload.revise) return reviseReply('inquiry', systemPrompt, row, payload.revise);
 
   let references = [];
   try {
@@ -1584,7 +1588,7 @@ async function runTestInquiryReply(payload = {}) {
   };
 }
 
-async function generateInquiryReply(apiKey, systemPrompt, row, model, signal, references = [], revise = null) {
+async function generateInquiryReply(apiKey, systemPrompt, row, model, signal, references = []) {
   if (useAiProxy()) {
     const data = await postAiApi(
       '/api/generate-reply',
@@ -1594,7 +1598,6 @@ async function generateInquiryReply(apiKey, systemPrompt, row, model, signal, re
         row,
         references,
         model: model || CONFIG.GEMINI_MODEL,
-        ...(revise ? { revise } : {}),
       },
       signal
     );
