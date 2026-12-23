@@ -131,6 +131,12 @@ if (!fs.existsSync(packDir)) {
     'welcome.html',
     'welcome.js',
     'lib/feedback-card.js',
+    'select.html',
+    'inquiry-select.html',
+    'support.html',
+    'support.js',
+    'lib/support-api.js',
+    'lib/support-notice.js',
   ];
   const stale = [];
   for (const rel of syncFiles) {
