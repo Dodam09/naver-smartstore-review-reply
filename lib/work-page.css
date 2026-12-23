@@ -785,18 +785,20 @@ body.ss-work .dock button[hidden] {
   }
 }
 
-/* 써 본 사람에게 한 번만 묻는 카드 (답글 목록 바로 위) */
-body.ss-work .feedback-card { position: relative; margin: 0 0 16px; padding: 18px 20px; background: #fff; border: 1px solid var(--ss-green-line); border-radius: 16px; }
-body.ss-work .feedback-card[hidden],
-body.ss-work .feedback-card [hidden] { display: none; }
-body.ss-work .feedback-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding-right: 36px; }
-body.ss-work .feedback-title { display: block; font-size: 17px; font-weight: 700; color: var(--ss-ink); }
-body.ss-work .feedback-desc { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--ss-muted); }
-body.ss-work .feedback-ratings { display: flex; flex-wrap: wrap; gap: 8px; }
-body.ss-work .feedback-ratings button { padding: 10px 18px; border: 1px solid var(--ss-line-strong); border-radius: 10px; background: #fff; color: var(--ss-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+/* 써 본 사람에게 한 번 묻는 창 (화면 가운데) */
+body.ss-work .feedback-modal { width: min(480px, calc(100vw - 32px)); box-sizing: border-box; margin: auto; padding: 32px 28px 28px; border: 0; border-radius: 20px; background: #fff; color: var(--ss-ink); text-align: center; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4); }
+body.ss-work .feedback-modal::backdrop { background: rgba(0, 0, 0, 0.78); }
+body.ss-work .feedback-modal [hidden] { display: none; }
+body.ss-work .feedback-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--ss-ink); }
+body.ss-work .feedback-ratings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 22px; }
+body.ss-work .feedback-ratings button { padding: 16px 4px; border: 1px solid var(--ss-line-strong); border-radius: 12px; background: #fff; color: var(--ss-ink); font-size: 16px; font-weight: 700; cursor: pointer; }
 body.ss-work .feedback-ratings button:hover { background: var(--ss-green-soft); border-color: var(--ss-green-line); }
-body.ss-work .feedback-card textarea { display: block; width: 100%; min-height: 84px; margin: 12px 0 0; padding: 12px; box-sizing: border-box; border: 1px solid var(--ss-line-strong); border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; }
-body.ss-work .feedback-error { margin: 8px 0 0; font-size: 13px; color: var(--ss-danger); }
-body.ss-work .feedback-send { margin: 12px 0 0; padding: 11px 24px; border: 0; border-radius: 10px; background: var(--ss-green); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
-body.ss-work .feedback-send:disabled { opacity: 0.6; }
-body.ss-work .feedback-close { position: absolute; top: 14px; right: 14px; z-index: 1; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--ss-muted); font-size: 20px; line-height: 1; cursor: pointer; }
+body.ss-work .feedback-ratings button[aria-pressed="true"] { background: var(--ss-green-soft); border-color: var(--ss-green); color: var(--ss-green-strong); }
+body.ss-work .feedback-write { margin-top: 24px; text-align: left; }
+body.ss-work .feedback-label { display: block; font-size: 16px; font-weight: 700; }
+body.ss-work .feedback-desc { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--ss-muted); }
+body.ss-work .feedback-modal textarea { display: block; width: 100%; min-height: 110px; margin: 12px 0 0; padding: 12px; box-sizing: border-box; border: 1px solid var(--ss-line-strong); border-radius: 12px; font: inherit; font-size: 15px; resize: vertical; }
+body.ss-work .feedback-error { margin: 10px 0 0; font-size: 14px; color: var(--ss-danger); }
+body.ss-work .feedback-send { width: 100%; margin: 16px 0 0; padding: 15px; border: 0; border-radius: 12px; background: var(--ss-green); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+body.ss-work .feedback-send:disabled { background: var(--ss-line); color: var(--ss-muted); cursor: default; }
+body.ss-work .feedback-later { width: 100%; margin: 8px 0 0; padding: 10px; border: 0; background: none; color: var(--ss-muted); font-size: 14px; cursor: pointer; }
