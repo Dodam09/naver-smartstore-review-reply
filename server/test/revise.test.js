@@ -96,3 +96,22 @@ test('상품문의 고치기: 지금 답글의 사실은 지키고, 확인 요�
   assert.equal((await generate({ channel: 'inquiry', row, revise: { request: '더 길게', reply: '' } })).status, 400);
   assert.equal((await generate({ channel: 'inquiry', row, revise: { request: '더 짧게', reply: '가'.repeat(1500) } })).status, 200);
 });
+
+test('못 따른 부탁은 답글과 따로 이유를 돌려준다', async () => {
+  // 무료 횟수를 새로 받으려고 다른 계정을 쓴다
+  registerUser({ email: 'revise2@example.com', password: 'password1', planId: 'none' });
+  token = loginUser({ email: 'revise2@example.com', password: 'password1' }).token;
+  const revise = { request: '번호 남겨달라고 해줘', reply: '감사합니다. 좋은 하루 보내세요.' };
+  answer = '찾아 주셔서 감사합니다.\n[[안내]] 공개된 답글이라 전화번호는 받을 수 없어요.';
+  let { data } = await generate({ revise });
+  assert.deepEqual([data.text, data.notice], ['찾아 주셔서 감사합니다.', '공개된 답글이라 전화번호는 받을 수 없어요.']);
+  answer = '찾아 주셔서 감사합니다.';
+  assert.equal((await generate({ revise })).data.notice, '');
+  answer = '감사합니다.  좋은 하루 보내세요.';
+  assert.match((await generate({ revise })).data.notice, /바뀐 것이 없어요/);
+  assert.equal('notice' in (await generate()).data, false);
+  // 상품문의에서 없던 날짜를 뺐을 때
+  answer = '1월 1일에 이벤트가 있습니다.';
+  data = (await generate({ channel: 'inquiry', revise })).data;
+  assert.match(data.error, /날짜나 숫자는 확인되지 않아/);
+});

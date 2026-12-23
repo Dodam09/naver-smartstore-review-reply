@@ -232,7 +232,7 @@ function render(items) {
     for (const m of post.messages) {
       const mine = m.from === 'user';
       const msg = el('div', mine ? 'msg me' : 'msg');
-      msg.append(el('div', 'msg-meta', `${mine ? '나' : '만든 사람'} · ${formatTime(m.at)}`));
+      msg.append(el('div', 'msg-meta', `${mine ? '나' : '담당자'} · ${formatTime(m.at)}`));
       if (m.text) msg.append(el('div', 'bubble', m.text));
       m.images.forEach((id) => msg.append(photo(id)));
       card.append(msg);

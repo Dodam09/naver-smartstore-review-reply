@@ -27,7 +27,7 @@ await context.route(/^https?:\/\//, async (route) => {
     await new Promise((r) => setTimeout(r, delay));
     if (body.row.id === failFor) return json({ ok: false, error: '잠시 뒤 다시 해 주세요.' }, 400);
     used += 1;
-    return json({ ok: true, text: `[${body.revise?.request || '그냥'}] 새 답글 ${body.row.id}`, usage: usage() });
+    return json({ ok: true, text: `[${body.revise?.request || '그냥'}] 새 답글 ${body.row.id}`, ...(body.revise?.request.includes('번호') ? { notice: '공개된 답글이라 전화번호는 받을 수 없어요.' } : {}), usage: usage() });
   }
   if (url.includes('/api/auth/me')) return json({ ok: true, mode: 'user', user: { id: 1, email: 't@test.kr' }, usage: usage(), subscription: { active: false } });
   return route.abort();
@@ -94,6 +94,22 @@ await page.waitForFunction(() => document.querySelector('.reply-input[data-id="4
 await idle();
 checks['적은 말이 최근 버튼으로 남음'] = (await page.locator('.chip.recent').allTextContents()).join() === '조금 더 담백하게';
 
+// 못 따른 부탁은 그 답글 아래에 이유가 보인다
+const note = page.locator('.review-card[data-id="4"] .revise-note');
+await page.click('.review-card[data-id="4"] .revise-btn');
+await page.fill('#reviseInput', '번호 남겨달라고 해줘');
+await page.click('#reviseSend');
+await note.waitFor({ state: 'visible' });
+await idle();
+checks['못 따른 이유가 답글 아래에 보임'] = (await note.textContent()).includes('전화번호는') && (await page.locator('.revise-note:visible').count()) === 1;
+await note.scrollIntoViewIfNeeded();
+await page.screenshot({ path: `${out}-8.png` });
+await page.click('.review-card[data-id="4"] .undo-btn');
+checks['되돌리면 안내도 사라짐'] = !(await note.isVisible());
+await check('1');
+await check('3');
+await page.click('#reviseClear');
+
 // 일부 실패 → 실패한 것만 남김
 failFor = '2';
 await page.click('#reviseAll');
@@ -101,7 +117,7 @@ checks['전체 선택은 안 올린 것만'] = (await page.textContent('#reviseT
 await page.click('.chip >> text=더 짧게');
 await page.waitForFunction(() => reviseRun);
 await idle();
-checks['실패한 것만 골라진 채 남음'] = (await page.textContent('#reviseTitle')).startsWith('1건') && (await page.textContent('#banner')).includes('1건은 못 고쳤어요') && (await reply('2')).startsWith('[더 정중');
+checks['실패한 것만 골라진 채 남음'] = (await page.textContent('#reviseTitle')).startsWith('1건') && (await page.textContent('#banner')).includes('1건은 못 고쳤어요') && (await page.isVisible('.review-card[data-id="2"] .revise-note')) && (await reply('2')).startsWith('[더 정중');
 failFor = '';
 
 // 멈추기

@@ -38,7 +38,7 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
-import { buildInquiryReviseContent, buildReviseNote, clipReply, parseRevise, REPLY_MAX_OUTPUT_TOKENS } from './revise.js';
+import { buildInquiryReviseContent, buildReviseNote, clipReply, parseRevise, REPLY_MAX_OUTPUT_TOKENS, reviseNotice, splitReviseNotice } from './revise.js';
 import {
   addSupportMessage,
   addSupportReply,
@@ -2096,6 +2096,8 @@ app.post(
       maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS,
       signal,
     });
+    let notice = '';
+    if (revise) ({ text, notice } = splitReviseNotice(text));
 
     let confirmation = null;
     if (channel === 'inquiry') {
@@ -2105,6 +2107,7 @@ app.post(
       const guidelines = systemPrompt;
       let grounding = assessInquiryReplyGrounding(row, text, refs, facts, guidelines);
       if (!grounding.grounded) {
+        if (revise) notice = '지금 답글에 없던 날짜나 숫자는 확인되지 않아 뺐어요. 필요하면 직접 적어 주세요.';
         try {
           text = await generateWithSystem(
             '당신은 판매자 답글 교정기입니다. 근거에 없는 구체 사실을 삭제하고 수정된 답글 본문만 출력하세요.',
@@ -2147,7 +2150,9 @@ app.post(
     if (!text) {
       res.status(502).json({
         ok: false,
-        error: '답글을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        error: revise
+          ? notice || '답글을 고치지 못했어요. 다시 눌러 주세요.'
+          : '답글을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
         retryable: true,
         code: 'EMPTY_REPLY',
       });
@@ -2169,6 +2174,7 @@ app.post(
     res.json({
       ok: true,
       text,
+      ...(revise ? { notice: reviseNotice(revise, text, notice) } : {}),
       usage: usage || null,
       evidence: evidence
         ? {

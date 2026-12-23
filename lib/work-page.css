@@ -758,6 +758,8 @@ body.ss-work .revise-bar [hidden] { display: none; }
 body.ss-work .review-card .card-top .card-check { margin: 0; }
 body.ss-work .review-card .card-top .card-check + .card-meta { margin-right: auto; }
 body.ss-work .review-card .card-check:disabled { opacity: 0.4; cursor: default; }
+body.ss-work .revise-note { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--ss-radius); background: var(--ss-warn-soft); color: var(--ss-warn); font-size: 13px; font-weight: 600; line-height: 1.5; }
+body.ss-work .revise-note[hidden] { display: none; }
 body.ss-work .review-card.revising .reply-input { animation: revise-pulse 1.2s ease-in-out infinite alternate; }
 @keyframes revise-pulse { from { opacity: 0.35; } to { opacity: 0.8; } }
 body.ss-work.revise-open .dock .footer-review { display: none; }
