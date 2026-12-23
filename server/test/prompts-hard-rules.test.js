@@ -95,7 +95,7 @@ test('문의 userContent는 과거 Q&A를 참고로만 취급하고 정책 확�
     { verifiedFacts: null }
   );
   assert.match(content, /고객센터·병원 상담/);
-  assert.match(content, /죄송·사과 문구는 넣지 마세요/);
+  assert.match(content, /단순한 질문에는 죄송·사과 문구를 넣지 마세요/);
   assert.match(content, /과거 판매자 Q&A \*\*참고 자료\*\*/);
   assert.match(content, /배송 정책·교환·환불 정책·효능/);
   assert.doesNotMatch(content, /\[스마트스토어 이름\] 같은 자리표시는 출력하지 마세요/);

@@ -2116,12 +2116,12 @@ app.post(
     let confirmation = null;
     if (channel === 'inquiry') {
       const refs = req.body?.references || [];
-      // 고칠 때는 판매자가 보고 있는 지금 답글의 내용이 근거다
-      const facts = revise ? [revise.reply] : useFacts ? verifiedFacts || [] : [];
+      // 고칠 때는 판매자가 보고 있는 지금 답글과 직접 적은 부탁이 근거다
+      const facts = revise ? [revise.reply, revise.request] : useFacts ? verifiedFacts || [] : [];
       const guidelines = systemPrompt;
       let grounding = assessInquiryReplyGrounding(row, text, refs, facts, guidelines);
       if (!grounding.grounded) {
-        if (revise) notice = '지금 답글에 없던 날짜나 숫자는 확인되지 않아 뺐어요. 필요하면 직접 적어 주세요.';
+        if (revise) notice = '지금 답글과 부탁에 없던 날짜나 숫자는 확인되지 않아 뺐어요.';
         try {
           text = await generateWithSystem(
             '당신은 판매자 답글 교정기입니다. 근거에 없는 구체 사실을 삭제하고 수정된 답글 본문만 출력하세요.',

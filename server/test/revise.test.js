@@ -77,13 +77,15 @@ test('답글이 너무 길면 끝난 문장까지만 남긴다', async () => {
 });
 
 test('상품문의 고치기: 지금 답글의 사실은 지키고, 확인 요청을 새로 만들지 않는다', async () => {
+  registerUser({ email: 'revise3@example.com', password: 'password1', planId: 'none' });
+  token = loginUser({ email: 'revise3@example.com', password: 'password1' }).token;
   const row = { id: '77', content: '세탁기에 돌려도 되나요? 재고 있나요?', product: '순면 수건' };
   const reply = '30도 이하 물로 세탁해 주세요. 3개 남아 있습니다.';
   answer = '고객님, 30도 이하 물로 세탁 부탁드립니다. 현재 3개 남아 있습니다.';
   const r = await generate({ channel: 'inquiry', row, revise: { request: '더 정중하게', reply } });
   assert.equal(r.data.text, answer);
   assert.equal(sent.length, 1); // 상품 정보를 다시 찾지 않는다
-  assert.match(r.prompt, /지금 답글에 없는 사실은 새로 넣지 마세요/);
+  assert.match(r.prompt, /부탁에 없는 사실은 새로 넣지 마세요/);
   assert.equal(r.data.confirmation, null);
 
   // 없던 숫자를 지어내면 버린다
@@ -92,6 +94,12 @@ test('상품문의 고치기: 지금 답글의 사실은 지키고, 확인 요�
   assert.equal((await generate({ channel: 'inquiry', row, revise: { request: '더 길게', reply } })).status, 502);
   answer = '감사합니다.';
   assert.equal((await generate()).data.usage.replyUsed, before_ + 1);
+
+  // 판매자가 부탁에 직접 적은 날짜는 들어가도 된다
+  answer = '30도 이하 물로 세탁해 주세요. 1월 1일에는 이벤트도 합니다.';
+  const event = await generate({ channel: 'inquiry', row, revise: { request: '1월 1일 이벤트 한다고 넣어줘', reply } });
+  assert.deepEqual([event.data.text, event.data.notice], [answer, '']);
+  answer = '감사합니다.';
 
   assert.equal((await generate({ channel: 'inquiry', row, revise: { request: '더 길게', reply: '' } })).status, 400);
   assert.equal((await generate({ channel: 'inquiry', row, revise: { request: '더 짧게', reply: '가'.repeat(1500) } })).status, 200);

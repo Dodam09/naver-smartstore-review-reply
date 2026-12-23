@@ -537,17 +537,38 @@ body.ss-work .reply-foot .char-count {
   margin: 0;
 }
 body.ss-work .reply-foot .regen-btn {
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  color: var(--ss-ink-2);
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--ss-line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ss-ink);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
 }
 body.ss-work .reply-foot .regen-btn:hover:not(:disabled) {
   background: var(--ss-fill);
+}
+body.ss-work .reply-foot .revise-btn {
+  border-color: var(--ss-green);
+  background: var(--ss-green-soft);
+  color: var(--ss-green-strong);
+}
+body.ss-work .reply-foot .revise-btn:hover:not(:disabled) {
+  background: var(--ss-green-line);
+}
+body.ss-work .reply-foot .undo-btn {
+  border-color: transparent;
+  background: var(--ss-fill);
+  color: var(--ss-ink-2);
+  box-shadow: none;
+}
+body.ss-work .reply-foot .regen-btn:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: default;
 }
 
 body.ss-work .card.review-card.submitted {
@@ -751,6 +772,7 @@ body.ss-work .dock button[hidden] {
 }
 
 /* ---------- 답글 고치기 ---------- */
+body.ss-work .reply-foot { flex-wrap: wrap; }
 body.ss-work .reply-foot .char-count { margin-left: auto; }
 body.ss-work .reply-foot .regen-btn[hidden],
 body.ss-work .revise-bar[hidden],
