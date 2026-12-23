@@ -784,3 +784,19 @@ body.ss-work .dock button[hidden] {
     flex-basis: 100%;
   }
 }
+
+/* 써 본 사람에게 한 번만 묻는 카드 (답글 목록 바로 위) */
+body.ss-work .feedback-card { position: relative; margin: 0 0 16px; padding: 18px 20px; background: #fff; border: 1px solid var(--ss-green-line); border-radius: 16px; }
+body.ss-work .feedback-card[hidden],
+body.ss-work .feedback-card [hidden] { display: none; }
+body.ss-work .feedback-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding-right: 36px; }
+body.ss-work .feedback-title { display: block; font-size: 17px; font-weight: 700; color: var(--ss-ink); }
+body.ss-work .feedback-desc { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--ss-muted); }
+body.ss-work .feedback-ratings { display: flex; flex-wrap: wrap; gap: 8px; }
+body.ss-work .feedback-ratings button { padding: 10px 18px; border: 1px solid var(--ss-line-strong); border-radius: 10px; background: #fff; color: var(--ss-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+body.ss-work .feedback-ratings button:hover { background: var(--ss-green-soft); border-color: var(--ss-green-line); }
+body.ss-work .feedback-card textarea { display: block; width: 100%; min-height: 84px; margin: 12px 0 0; padding: 12px; box-sizing: border-box; border: 1px solid var(--ss-line-strong); border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; }
+body.ss-work .feedback-error { margin: 8px 0 0; font-size: 13px; color: var(--ss-danger); }
+body.ss-work .feedback-send { margin: 12px 0 0; padding: 11px 24px; border: 0; border-radius: 10px; background: var(--ss-green); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+body.ss-work .feedback-send:disabled { opacity: 0.6; }
+body.ss-work .feedback-close { position: absolute; top: 14px; right: 14px; z-index: 1; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--ss-muted); font-size: 20px; line-height: 1; cursor: pointer; }
