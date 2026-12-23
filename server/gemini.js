@@ -270,12 +270,13 @@ export async function generateText(userText, { model, temperature = 0.7, signal 
 export async function generateWithSystem(
   systemPrompt,
   userContent,
-  { model, temperature = 0.7, googleSearch = false, signal } = {}
+  { model, temperature = 0.7, googleSearch = false, maxOutputTokens, signal } = {}
 ) {
+  const generationConfig = { temperature, ...(maxOutputTokens ? { maxOutputTokens } : {}) };
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: [{ role: 'user', parts: [{ text: userContent }] }],
-    generationConfig: { temperature },
+    generationConfig,
   };
   if (googleSearch) body.tools = [{ google_search: {} }];
 
@@ -286,7 +287,7 @@ export async function generateWithSystem(
       const fallbackBody = {
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: userContent }] }],
-        generationConfig: { temperature },
+        generationConfig,
       };
       return generateContent(fallbackBody, { model, signal, maxRetries: 0 });
     }

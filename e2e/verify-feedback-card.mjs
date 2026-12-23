@@ -1,4 +1,4 @@
-// 의견 질문 카드: 답글을 만든 화면(리뷰 · 상품문의)에 한 번만 뜨는지 (headless · 서버는 가짜 응답)
+// 의견 질문 카드: 만든 답글 오른쪽에 나란히 뜨고 화면을 막지 않는지 (headless · 서버는 가짜 응답)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,7 +33,7 @@ const errors = [];
 const checks = {};
 const newPage = async () => {
   const p = await context.newPage();
-  p.setDefaultTimeout(5000);
+  p.setDefaultTimeout(6000);
   p.on('pageerror', (e) => errors.push(e.message));
   return p;
 };
@@ -51,55 +51,59 @@ for (const [name, file, draftKey, progressKey] of [
   await resetAsk();
   const page = await newPage();
   const url = `chrome-extension://${id}/${file}`;
-  const open = async (tab = true) => {
+  const card = page.locator('.feedback-card');
+  const open = async () => {
     await page.goto(url);
     await page.reload();
-    await page.waitForTimeout(900);
-    if (tab) await page.click('#tabReview');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(700);
+    await page.click('#tabReview');
+    await page.waitForTimeout(400);
   };
-  const card = page.locator('.feedback-modal');
   await open();
   checks[`${name}: 답글 없으면 안 뜸`] = !(await card.isVisible());
-  // 생성이 끝난 순간: 답글 + 완료 표시 → 화면이 스스로 「확인하고 올리기」로 넘어간다
-  await set({ [draftKey]: { items: [row], updatedAt: Date.now() }, [progressKey]: { status: 'done', success: 1, failed: 0, current: 1, total: 1, finishedAt: Date.now() } });
-  await page.waitForTimeout(1200);
-  checks[`${name}: 답글이 생기면 바로 뜸`] = await card.isVisible();
+  // 생성이 끝난 순간: 화면이 스스로 「확인하고 올리기」로 넘어가고 카드가 같이 뜬다
+  const items = ['1001', '1002', '1003', '1004', '1005'].map((n) => ({ ...row, id: n }));
+  await set({ [draftKey]: { items, updatedAt: Date.now() }, [progressKey]: { status: 'done', success: 5, failed: 0, current: 5, total: 5, finishedAt: Date.now() } });
+  await card.waitFor({ state: 'visible' });
+  await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}-${name}-1.png` });
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Escape');
-  await page.mouse.click(20, 400);
+  const boxes = () => page.evaluate(() => ['.feedback-card', '#reviewList'].map((q) => document.querySelector(q).getBoundingClientRect().toJSON()));
+  let [c, l] = await boxes();
+  checks[`${name}: 답글 오른쪽에 나란히`] = c.left >= l.right && Math.abs(c.top - l.top) < 20 && c.right <= 1180;
+  await page.locator('.reply-input').first().fill('고친 답글');
+  checks[`${name}: 답글을 막지 않음`] = (await page.locator('.reply-input').first().inputValue()) === '고친 답글';
+  await page.evaluate(() => { document.querySelector('.main').scrollTop = 500; });
   await page.waitForTimeout(200);
-  checks[`${name}: Esc · 바깥 눌러도 안 닫힘`] = await card.isVisible();
-  checks[`${name}: 뒤 화면 못 누름`] = await page.click('#tabSelect', { timeout: 700 }).then(() => false, () => true);
+  [c] = await boxes();
+  checks[`${name}: 내려도 따라옴`] = c.top >= 0 && c.bottom <= 800;
   await page.click('[data-rating="soso"]');
   checks[`${name}: 바로 적게 커서가 감`] = await page.evaluate(() => document.activeElement?.id === 'feedbackText');
-  checks[`${name}: 안 적으면 못 보냄`] = await page.isDisabled('.feedback-write .feedback-send');
-  await open(false);
-  checks[`${name}: 새로고침해도 다시 뜸`] = await card.isVisible();
-  await page.click('[data-rating="soso"]');
+  checks[`${name}: 안 적으면 못 보냄`] = await page.isDisabled('.feedback-send');
   await page.fill('#feedbackText', '말투가 딱딱해요');
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${out}-${name}-2.png` });
   failNext = true;
-  await page.click('.feedback-write .feedback-send');
-  await page.waitForTimeout(300);
-  checks[`${name}: 실패하면 글 유지 + 나갈 수 있음`] = (await page.isVisible('.feedback-later')) && (await page.inputValue('#feedbackText')) === '말투가 딱딱해요';
-  await page.click('.feedback-later');
-  await page.waitForTimeout(200);
-  checks[`${name}: 나중에 하기로 닫힘`] = !(await card.isVisible());
-  await open(false);
+  await page.click('.feedback-send');
+  await page.waitForSelector('.feedback-error:not([hidden])');
+  checks[`${name}: 실패하면 글 유지`] = (await page.inputValue('#feedbackText')) === '말투가 딱딱해요' && (await page.isEnabled('.feedback-send'));
+  await page.setViewportSize({ width: 700, height: 800 });
+  await open();
+  [c, l] = await boxes();
+  checks[`${name}: 좁으면 답글 위에`] = c.bottom <= l.top && c.right <= 700;
+  await page.screenshot({ path: `${out}-${name}-3.png` });
+  await page.setViewportSize({ width: 1180, height: 800 });
   await page.click('[data-rating="good"]');
   await page.fill('#feedbackText', '편해요');
-  await page.click('.feedback-write .feedback-send');
-  await page.waitForTimeout(300);
-  checks[`${name}: 고맙습니다`] = await page.isVisible('[data-step="thanks"]');
-  await page.click('[data-close]');
-  await page.click('#tabSelect');
+  await page.click('.feedback-send');
+  await page.waitForSelector('[data-step="thanks"]:not([hidden])');
+  await card.waitFor({ state: 'hidden' });
+  [, l] = await boxes();
+  checks[`${name}: 고맙습니다 뒤 사라지고 답글이 넓어짐`] = l.width > 1000;
   await open();
   checks[`${name}: 답하면 다시 안 뜸`] = !(await card.isVisible());
   await page.close();
 }
-checks['옆 패널에는 없음'] = (await seed.locator('.feedback-modal').count()) === 0;
+checks['옆 패널에는 없음'] = (await seed.locator('.feedback-card').count()) === 0;
 console.log(JSON.stringify({ checks, sent, errors }, null, 1));
 await context.close();
 process.exit(Object.values(checks).every(Boolean) && sent.filter((x) => x.text === '편해요').length === 2 && !errors.length ? 0 : 1);

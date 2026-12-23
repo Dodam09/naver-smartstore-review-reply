@@ -38,6 +38,7 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
+import { buildReviseNote, clipReply, parseRevise, REPLY_MAX_OUTPUT_TOKENS } from './revise.js';
 import {
   addSupportMessage,
   addSupportReply,
@@ -1968,6 +1969,13 @@ app.post(
       res.status(400).json({ ok: false, error: 'row.content가 필요합니다.' });
       return;
     }
+    let revise = null;
+    try {
+      if (channel === 'review') revise = parseRevise(req.body?.revise);
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message });
+      return;
+    }
 
     let evidence = null;
     let verifiedFacts = null;
@@ -2077,12 +2085,13 @@ app.post(
             judgment,
             usedKnowledge: evidence?.usedKnowledge || [],
           })
-        : buildReviewUserContent(row);
+        : buildReviewUserContent(row) + (revise ? buildReviseNote(revise) : '');
 
     let text = await generateWithSystem(appendReplyHardRules(systemPrompt, row), userContent, {
       model,
       temperature: useFacts ? 0.3 : 0.35,
       googleSearch: false,
+      maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS,
       signal,
     });
 
@@ -2097,7 +2106,7 @@ app.post(
           text = await generateWithSystem(
             '당신은 판매자 답글 교정기입니다. 근거에 없는 구체 사실을 삭제하고 수정된 답글 본문만 출력하세요.',
             buildInquiryGroundingRewritePrompt(row, text, refs, facts, guidelines),
-            { model, temperature: 0.15, googleSearch: false, signal }
+            { model, temperature: 0.15, googleSearch: false, maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS, signal }
           );
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
@@ -2131,7 +2140,7 @@ app.post(
     }
 
     if (text) text = scrubReplyPlaceholders(text);
-    text = String(text || '').trim();
+    text = clipReply(String(text || '').trim(), channel);
     if (!text) {
       res.status(502).json({
         ok: false,

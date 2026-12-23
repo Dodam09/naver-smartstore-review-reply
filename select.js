@@ -138,6 +138,7 @@ function switchTab(tab) {
   if (isSelect) {
     location.hash = '';
     renderSelect();
+    syncRevise();
   } else {
     location.hash = 'review';
     loadDraftAndRender();
@@ -279,6 +280,7 @@ function renderReview() {
     els.confirmBtn.disabled = true;
     els.bulkSubmitBtn.disabled = true;
     updateReviewStats();
+    syncRevise();
     return;
   }
 
@@ -289,6 +291,7 @@ function renderReview() {
     <article class="card review-card ${isSubmitted ? 'submitted' : ''}" data-id="${escapeHtml(item.id)}">
       <div class="rc-source">
         <div class="card-top">
+          <input type="checkbox" class="card-check" aria-label="이 답글 고르기" />
           ${reviewMetaHtml(item)}
           <div class="card-badges">${replyStatusBadge(item.id)}</div>
         </div>
@@ -300,6 +303,8 @@ function renderReview() {
         <textarea class="reply-input" data-id="${escapeHtml(item.id)}" maxlength="1000" ${isSubmitted ? 'disabled' : ''}>${escapeHtml(item.reply || '')}</textarea>
         <div class="reply-foot">
           <button type="button" class="regen-btn" data-id="${escapeHtml(item.id)}" ${isSubmitted ? 'disabled' : ''}>다시 만들기</button>
+          <button type="button" class="regen-btn revise-btn">답글 고치기</button>
+          <button type="button" class="regen-btn undo-btn" hidden>이전 답글로</button>
           <span class="char-count">${(item.reply || '').length} / 1000</span>
         </div>
       </div>
@@ -316,9 +321,10 @@ function renderReview() {
     });
   });
 
-  els.reviewList.querySelectorAll('.regen-btn').forEach((btn) => {
+  els.reviewList.querySelectorAll('.regen-btn[data-id]').forEach((btn) => {
     btn.addEventListener('click', () => onRegenerateReviewItem(btn.dataset.id, btn));
   });
+  bindReviseCards();
 
   updateReviewStats();
   updateReviewBanner();
@@ -345,6 +351,7 @@ async function onRegenerateReviewItem(id, buttonEl) {
   const setBusy = (busy) => {
     if (!buttonEl) return;
     buttonEl.disabled = busy;
+    buttonEl.dataset.busy = busy ? '1' : '';
     buttonEl.textContent = busy ? '다시 만드는 중…' : '다시 만들기';
   };
   setBusy(true);
@@ -371,7 +378,7 @@ async function onRegenerateReviewItem(id, buttonEl) {
       }
       // 다른 카드에서 고치던 내용은 지키고, 이 카드만 새 답글로 바꾼다.
       draftItems = collectItemsFromUi().map((row) =>
-        String(row.id) === targetId ? { ...row, reply: response.reply } : row
+        String(row.id) === targetId ? { ...row, prevReply: row.reply, reply: response.reply } : row
       );
       applyEnabled = false;
       await storageSet({
@@ -447,7 +454,10 @@ function paintReplyBadges() {
       if (input) input.disabled = answered;
     }
   });
-  if (activeTab === 'review') updateReviewStats();
+  if (activeTab === 'review') {
+    updateReviewStats();
+    syncRevise();
+  }
 }
 
 async function refreshReplyStatus() {
