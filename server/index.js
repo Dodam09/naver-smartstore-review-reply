@@ -52,6 +52,7 @@ import { listFeedback, saveFeedback } from './feedback.js';
 import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall, setOwnerMark } from './analytics.js';
 import { ownerCounts } from './owner-filter.js';
 import { buildJourneyReport, buildTodayInstalls } from './journey.js';
+import { getLandingReport, recordLandingEvent } from './landing.js';
 import {
   adminActivateSubscription,
   adminCancelSubscription,
@@ -354,6 +355,8 @@ app.get('/', sendLanding);
 
 app.get(['/privacy', '/privacy/', '/privacy.html', '/legal/privacy'], sendPrivacyPolicy);
 
+// 소개 페이지의 영상 · 그림 · 글꼴. 내용을 바꿀 때는 파일 이름도 바꾼다
+app.use('/media', express.static(path.join(publicDir, 'media'), { maxAge: '7d' }));
 app.use(express.static(publicDir));
 
 app.get('/health', (_req, res) => {
@@ -1002,6 +1005,16 @@ app.post('/api/analytics/event', (req, res) => {
   }
 });
 
+// 소개 페이지 방문 · 영상 · 버튼 숫자 (누구인지는 받지 않는다)
+app.post('/api/landing/event', (req, res) => {
+  try {
+    recordLandingEvent(String(req.body?.event || ''));
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
 // 써 본 사람의 의견
 app.post('/api/feedback', authenticate, (req, res) => {
   if (!requireUserAuth(req, res)) return;
@@ -1194,7 +1207,7 @@ app.get('/api/admin/journey', requireAdmin, (req, res) => {
   try {
     const raw = Number(req.query?.days);
     const days = Number.isFinite(raw) && raw > 0 ? Math.min(3650, Math.floor(raw)) : raw === 0 ? 0 : 30;
-    res.json({ ok: true, ...buildJourneyReport({ days }) });
+    res.json({ ok: true, ...buildJourneyReport({ days }), landing: getLandingReport({ days }) });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }
