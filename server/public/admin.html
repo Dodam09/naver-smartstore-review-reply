@@ -393,6 +393,14 @@
         <div class="kpis" id="kpis"></div>
         <div class="alert hidden" id="worstAlert"></div>
 
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <h2>소개 페이지</h2>
+            <span class="hint">같은 브라우저는 하루 한 번만 셉니다 · 설치부터는 아래 단계에서 이어집니다</span>
+          </div>
+          <div id="landingLine" style="font-size:14px;"></div>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <h2>단계별로 남은 사람</h2>
@@ -783,6 +791,13 @@
       });
     }
 
+    function renderLanding() {
+      const l = journey.landing || {};
+      const n = (k) => Number(l[k]) || 0;
+      const of = (k, base) => (n(base) ? `(${pct(n(k) / n(base))})` : '');
+      $('landingLine').innerHTML = `방문 <b>${n('view')}</b> · 영상 재생 <b>${n('video_play')}</b>${of('video_play', 'view')} · 끝까지 봄 <b>${n('video_complete')}</b>${of('video_complete', 'video_play')} · 무료 체험 버튼 <b>${n('trial_click')}</b>${of('trial_click', 'view')} · 웹스토어 이동 <b>${n('store_click')}</b>${of('store_click', 'view')}`;
+    }
+
     function renderWelcome() {
       const el = $('welcomeLine');
       const w = journey.welcome || {};
@@ -928,6 +943,7 @@
       renderKpis();
       renderWorst();
       renderFunnel();
+      renderLanding();
       renderWelcome();
       renderProviders();
       renderReasons();
@@ -973,6 +989,8 @@
         loadToday().catch((err) => showToast(err.message, true));
         journey = await adminApi(`/api/admin/journey?days=${journeyDays}`);
         renderJourney();
+        // 관리자 화면을 쓰는 브라우저는 소개 페이지 방문 숫자에서 뺀다
+        try { localStorage.setItem('ssOwner', '1'); } catch (_) {}
       } finally {
         panel.classList.remove('loading');
       }
