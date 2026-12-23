@@ -38,7 +38,14 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
-import { addSupportPost, addSupportReply, listSupportPosts } from './support.js';
+import {
+  addSupportMessage,
+  addSupportReply,
+  canReadSupportImage,
+  listSupportPosts,
+  readSupportImage,
+  saveSupportImage,
+} from './support.js';
 import { listFeedback, saveFeedback } from './feedback.js';
 import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall, setOwnerMark } from './analytics.js';
 import { ownerCounts } from './owner-filter.js';
@@ -1018,12 +1025,44 @@ app.get('/api/support', authenticate, (req, res) => {
 app.post('/api/support', authenticate, (req, res) => {
   if (!requireUserAuth(req, res)) return;
   try {
-    addSupportPost({ userId: req.auth.user.id, text: req.body?.text, version: req.body?.version });
+    addSupportMessage({
+      userId: req.auth.user.id,
+      id: req.body?.id || null,
+      text: req.body?.text,
+      images: req.body?.images,
+      version: req.body?.version,
+    });
     res.json({ ok: true, items: listSupportPosts({ userId: req.auth.user.id }) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message || String(err) });
   }
 });
+
+function sendSupportImage(res, id, userId = null) {
+  if (!canReadSupportImage(id, userId)) {
+    res.status(404).json({ ok: false, error: '사진을 찾을 수 없습니다.' });
+    return;
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.type('jpeg').send(readSupportImage(id));
+}
+
+app.post('/api/support/images', authenticate, express.raw({ type: 'image/jpeg', limit: '2mb' }), (req, res) => {
+  if (!requireUserAuth(req, res)) return;
+  try {
+    res.json({ ok: true, id: saveSupportImage({ userId: req.auth.user.id, data: req.body }) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.get('/api/support/images/:id', authenticate, (req, res) => {
+  if (!requireUserAuth(req, res)) return;
+  sendSupportImage(res, req.params.id, req.auth.user.id);
+});
+
+app.get('/api/admin/support/images/:id', requireAdmin, (req, res) => sendSupportImage(res, req.params.id));
 
 // 크롬이 확장을 삭제할 때 이 주소를 연다 (setUninstallURL) → 익명 설치 ID로 '삭제' 기록
 app.get('/api/analytics/uninstall', (req, res) => {

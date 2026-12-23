@@ -2398,4 +2398,7 @@ button.style-reset-btn:hover {
 /* 문의에 새 답이 왔을 때 */
 .support-notice { display: block; width: calc(100% - 32px); margin: 12px 16px 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--ss-green); color: #fff; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
 .support-notice[hidden] { display: none; }
-#openSupportBtn { margin-top: 12px; }
+/* 어느 화면에서나 맨 아래에 보이는 문의 버튼 */
+.support-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--ss-line); background: var(--ss-surface); font-size: 13px; color: var(--ss-muted); }
+.support-bar button { width: auto; flex: none; margin: 0; padding: 8px 14px; border: 1px solid var(--ss-line-strong); border-radius: 10px; background: #fff; color: var(--ss-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.support-bar button:hover { background: var(--ss-green-soft); border-color: var(--ss-green-line); }

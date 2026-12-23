@@ -293,6 +293,12 @@
       .tabs { margin-left: 0; order: 3; width: 100%; overflow-x: auto; }
     }
     .tabs { max-width: 100%; overflow-x: auto; }
+    .badge[hidden] { display: none; }
+    .chat { margin-top: 10px; max-width: 85%; width: fit-content; padding: 10px 12px; border-radius: 10px; background: #f1f3f5; overflow-wrap: anywhere; }
+    .chat.mine { margin-left: auto; background: #e7f8ee; }
+    .chat-meta { font-size: 12px; color: var(--muted); }
+    .chat-img { display: block; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: zoom-in; }
+    .chat-img img { display: block; max-width: 260px; max-height: 260px; border-radius: 8px; border: 1px solid var(--line); }
     .tabs .tab { white-space: nowrap; flex: none; }
   </style>
 </head>
@@ -1157,23 +1163,28 @@
 
     async function loadSupport() {
       const { items = [] } = await adminApi('/api/admin/support');
-      const waiting = items.filter((p) => !p.replies.length).length;
+      const waiting = items.filter((p) => p.waiting).length;
       $('supportCount').textContent = waiting;
       $('supportCount').hidden = !waiting;
-      // 답 안 한 글을 위로
-      const sorted = [...items].sort((a, b) => (a.replies.length ? 1 : 0) - (b.replies.length ? 1 : 0));
+      // 답을 기다리는 문의를 위로
+      const sorted = [...items].sort((a, b) => Number(b.waiting) - Number(a.waiting));
       const body = $('supportBody');
       body.innerHTML = sorted.length ? sorted.map((p, i) => `
-        <div data-post="${escapeHtml(p.id)}" style="${i ? 'margin-top:18px;padding-top:18px;border-top:1px solid var(--line);' : ''}">
-          <div>${p.replies.length ? '<span class="badge green">답함</span>' : '<span class="badge red">답 필요</span>'} <b>${escapeHtml(p.displayName || p.email || `#${p.userId}`)}</b>${p.isOwner ? ' <span class="muted">(내 계정)</span>' : ''}</div>
-          <div class="user-meta">${escapeHtml(p.email || '')} · v${escapeHtml(p.version || '-')} · ${escapeHtml(formatKst(p.at))}</div>
-          <div style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(p.text)}</div>
-          ${p.replies.map((r) => `<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#f6f7f9;white-space:pre-wrap;overflow-wrap:anywhere"><div class="muted" style="font-size:12px">내 답 · ${escapeHtml(formatKst(r.at))}</div>${escapeHtml(r.text)}</div>`).join('')}
-          <textarea class="field" rows="3" maxlength="2000" aria-label="답 쓰기" placeholder="${p.replies.length ? '답을 더 쓰기' : '답 쓰기'}" style="display:block;width:100%;box-sizing:border-box;margin-top:10px;font:inherit;resize:vertical"></textarea>
-          <button type="button" class="btn primary sm" style="margin-top:8px">답 보내기</button>
+        <div data-post="${escapeHtml(p.id)}" style="${i ? 'margin-top:22px;padding-top:22px;border-top:1px solid var(--line);' : ''}">
+          <div>${p.waiting ? '<span class="badge red">답 필요</span>' : '<span class="badge green">답함</span>'} <b>${escapeHtml(p.displayName || p.email || `#${p.userId}`)}</b>${p.isOwner ? ' <span class="muted">(내 계정)</span>' : ''}</div>
+          <div class="user-meta">${escapeHtml(p.email || '')} · v${escapeHtml(p.version || '-')}</div>
+          ${p.messages.map((m) => `
+            <div class="chat ${m.from === 'admin' ? 'mine' : ''}">
+              <div class="chat-meta">${m.from === 'admin' ? '나' : '손님'} · ${escapeHtml(formatKst(m.at))}</div>
+              ${m.text ? `<div style="white-space:pre-wrap">${escapeHtml(m.text)}</div>` : ''}
+              ${m.images.map((id) => `<button type="button" class="chat-img" data-img="${escapeHtml(id)}" aria-label="사진 크게 보기">사진 불러오는 중…</button>`).join('')}
+            </div>`).join('')}
+          <textarea class="field" rows="3" maxlength="2000" aria-label="답 쓰기" placeholder="답 쓰기" style="display:block;width:100%;box-sizing:border-box;margin-top:10px;font:inherit;resize:vertical"></textarea>
+          <button type="button" class="btn primary sm send-reply" style="margin-top:8px">답 보내기</button>
         </div>`).join('') : '<div class="empty">아직 들어온 문의가 없습니다.</div>';
+      body.querySelectorAll('[data-img]').forEach(loadSupportImage);
       body.querySelectorAll('[data-post]').forEach((row) => {
-        const btn = row.querySelector('button');
+        const btn = row.querySelector('.send-reply');
         const input = row.querySelector('textarea');
         btn.addEventListener('click', async () => {
           if (!input.value.trim()) { showToast('답을 적어 주세요.', true); return; }
@@ -1188,6 +1199,20 @@
           }
         });
       });
+    }
+
+    async function loadSupportImage(btn) {
+      try {
+        const res = await fetch(`/api/admin/support/images/${btn.dataset.img}`, { headers: { 'X-Admin-Secret': getSecret() } });
+        if (!res.ok) throw new Error();
+        const img = new Image();
+        img.src = URL.createObjectURL(await res.blob());
+        img.alt = '손님이 보낸 사진';
+        btn.replaceChildren(img);
+        btn.addEventListener('click', () => window.open(img.src, '_blank'));
+      } catch (_) {
+        btn.textContent = '사진을 못 불러왔습니다';
+      }
     }
 
     function renderReplyLogs(logs) {
