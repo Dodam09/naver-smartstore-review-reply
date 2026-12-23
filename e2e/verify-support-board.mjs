@@ -129,7 +129,18 @@ checks['관리자: 다시 답 필요'] = (await admin.locator('#supportBody .cha
 // 새 답 알림
 await go('popup.html');
 checks['본 답은 알림 없음'] = !(await page.isVisible('#supportNotice'));
-await reply('확장을 새로고침해 보세요. 새 버전에서 고쳤습니다.');
+await admin.setInputFiles('#supportBody input[type=file]', { name: 'r.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') });
+await admin.waitForSelector('.reply-thumbs img');
+await admin.locator('#supportBody textarea').evaluate((t, b64) => {
+  const dt = new DataTransfer();
+  dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'p.png', { type: 'image/png' }));
+  t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+}, shot.toString('base64'));
+await admin.waitForSelector('.reply-thumbs > div:nth-child(2)');
+await admin.screenshot({ path: `${out}-admin-write.png`, fullPage: true });
+await admin.locator('.reply-thumbs button').last().click();
+await reply('이 버튼을 눌러 보세요.');
+await admin.waitForFunction(() => document.querySelectorAll('.chat.mine .chat-img img').length === 1);
 await admin.screenshot({ path: `${out}-admin.png`, fullPage: true });
 await page.setViewportSize({ width: 400, height: 800 });
 await go('popup.html');
@@ -140,6 +151,7 @@ const [board] = await Promise.all([context.waitForEvent('page'), page.click('#op
 await board.waitForSelector('.msg');
 await board.setViewportSize({ width: 900, height: 900 });
 await board.waitForTimeout(800);
+checks['사장님 사진이 손님에게 보임'] = (await board.locator('.msg:not(.me) .photo img').count()) === 1;
 await board.screenshot({ path: `${out}-board.png`, fullPage: true });
 await go('popup.html');
 checks['보고 나면 알림 없음'] = !(await page.isVisible('#supportNotice'));

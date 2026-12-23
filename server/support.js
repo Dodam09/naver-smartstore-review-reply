@@ -14,8 +14,8 @@ const DAY_MS = 86400000;
 /** 한 계정이 24시간에 보낼 수 있는 양 */
 const MAX_MESSAGES_PER_DAY = 50;
 const MAX_IMAGES_PER_DAY = 30;
-/** 사진 이름: <계정>-<무작위>.jpg → 이름만으로 주인을 안다 */
-const IMAGE_ID = /^(\d+)-[0-9a-f-]{36}$/;
+/** 사진 이름: <손님 계정>-<무작위>.jpg → 이름만으로 주인을 안다. 사장님이 넣은 것은 가운데 admin- */
+const IMAGE_ID = /^(\d+)-(?:admin-)?[0-9a-f-]{36}$/;
 
 const filePath = () => path.join(dataDir(), 'support.jsonl');
 const imageDir = () => path.join(dataDir(), 'support-images');
@@ -31,6 +31,20 @@ function cleanText(text, { allowEmpty = false } = {}) {
   if (!t && !allowEmpty) throw new Error('내용을 적어 주세요.');
   if (t.length > MAX_TEXT) throw new Error(`${MAX_TEXT}자까지 적을 수 있습니다.`);
   return t;
+}
+
+/** 그 손님의 문의에 올라온 사진만 쓸 수 있다 */
+function cleanImages(images, uid) {
+  const ids = Array.isArray(images) ? [...new Set(images.map(String))] : [];
+  if (ids.length > MAX_IMAGES_PER_MESSAGE) throw new Error(`사진은 한 번에 ${MAX_IMAGES_PER_MESSAGE}장까지 됩니다.`);
+  if (!ids.every((i) => canReadSupportImage(i, uid))) throw new Error('사진을 다시 올려 주세요.');
+  return ids;
+}
+
+function findPost(id) {
+  const post = listSupportPosts().find((p) => p.id === id);
+  if (!post) throw new Error('문의를 찾을 수 없습니다.');
+  return post;
 }
 
 /** 문의 목록 (최근에 말이 오간 것 먼저). 안의 글은 오래된 것부터 */
@@ -68,9 +82,7 @@ export function listSupportPosts({ userId = null } = {}) {
 export function addSupportMessage({ userId, id = null, text, images = [], version = '', now = new Date() }) {
   const uid = Number(userId);
   if (!uid) throw new Error('로그인이 필요합니다.');
-  const imageIds = Array.isArray(images) ? [...new Set(images.map(String))] : [];
-  if (imageIds.length > MAX_IMAGES_PER_MESSAGE) throw new Error(`사진은 한 번에 ${MAX_IMAGES_PER_MESSAGE}장까지 됩니다.`);
-  if (!imageIds.every((i) => canReadSupportImage(i, uid))) throw new Error('사진을 다시 올려 주세요.');
+  const imageIds = cleanImages(images, uid);
   const body = cleanText(text, { allowEmpty: imageIds.length > 0 });
 
   const mine = listSupportPosts({ userId: uid });
@@ -90,27 +102,37 @@ export function addSupportMessage({ userId, id = null, text, images = [], versio
   });
 }
 
-export function addSupportReply({ id, text, now = new Date() }) {
-  const body = cleanText(text);
-  if (!listSupportPosts().some((p) => p.id === id)) throw new Error('문의를 찾을 수 없습니다.');
-  append({ type: 'reply', id, text: body, at: now.toISOString() });
+export function addSupportReply({ id, text, images = [], now = new Date() }) {
+  const imageIds = cleanImages(images, findPost(id).userId);
+  const body = cleanText(text, { allowEmpty: imageIds.length > 0 });
+  append({ type: 'reply', id, text: body, images: imageIds, at: now.toISOString() });
+}
+
+function writeImage(prefix, data) {
+  if (!Buffer.isBuffer(data) || data.length < 4 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) {
+    throw new Error('사진 파일이 아닙니다.');
+  }
+  const id = `${prefix}-${crypto.randomUUID()}`;
+  fs.mkdirSync(imageDir(), { recursive: true });
+  fs.writeFileSync(imagePath(id), data);
+  return id;
 }
 
 /** 확장에서 줄여 보낸 JPEG 한 장을 저장하고 이름을 돌려준다 */
 export function saveSupportImage({ userId, data, now = Date.now() }) {
   const uid = Number(userId);
   if (!uid) throw new Error('로그인이 필요합니다.');
-  if (!Buffer.isBuffer(data) || data.length < 4 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) {
-    throw new Error('사진 파일이 아닙니다.');
-  }
   fs.mkdirSync(imageDir(), { recursive: true });
   const today = fs
     .readdirSync(imageDir())
-    .filter((f) => f.startsWith(`${uid}-`) && fs.statSync(path.join(imageDir(), f)).mtimeMs > now - DAY_MS).length;
+    .filter((f) => f.startsWith(`${uid}-`) && !f.startsWith(`${uid}-admin-`) && fs.statSync(path.join(imageDir(), f)).mtimeMs > now - DAY_MS).length;
   if (today >= MAX_IMAGES_PER_DAY) throw new Error('오늘은 사진을 더 올릴 수 없습니다.');
-  const id = `${uid}-${crypto.randomUUID()}`;
-  fs.writeFileSync(imagePath(id), data);
-  return id;
+  return writeImage(uid, data);
+}
+
+/** 사장님이 답에 넣는 사진. 그 문의를 쓴 손님이 볼 수 있게 손님 계정 이름으로 둔다 */
+export function saveSupportReplyImage({ id, data }) {
+  return writeImage(`${findPost(id).userId}-admin`, data);
 }
 
 /** userId를 주면 그 사람의 사진일 때만 */
