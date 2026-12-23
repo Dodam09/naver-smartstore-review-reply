@@ -61,6 +61,23 @@ let replyUsageCache = null;
 let replyUsageLoading = false;
 let replyUsageNoLogin = false;
 
+/** 답글 고치기(lib/reply-revise.js)가 이 화면에서 쓰는 것 */
+const revisePage = {
+  messageType: 'REGENERATE_INQUIRY_DRAFT',
+  maxLength: 2000,
+  /** 비어 있는 답글은 고칠 것이 없다 */
+  canRevise: (item) => !!String(findReviewCard(item.id)?.querySelector('.reply-input').value ?? item.reply ?? '').trim(),
+  async prepare() {
+    const settings = (await storageGet(SETTINGS_KEY))[SETTINGS_KEY] || {};
+    return { apiKey: settings.apiKey || '', systemPrompt: resolveInquirySystemPrompt(settings) };
+  },
+  save: () =>
+    storageSet({
+      [DRAFT_KEY]: { items: draftItems, updatedAt: stampDraft() },
+      [APPLY_KEY]: false,
+    }),
+};
+
 init();
 
 async function init() {
@@ -128,6 +145,7 @@ function switchTab(tab) {
   if (isSelect) {
     location.hash = '';
     renderSelect();
+    syncRevise();
   } else {
     location.hash = 'review';
     loadDraftAndRender().then(() => updateReviewBanner());
@@ -335,6 +353,7 @@ function renderReview() {
       '<div class="empty">아직 만든 답글이 없어요.<br>① 「AI로 답글 만들기」를 먼저 누르세요.</div>';
     els.confirmBtn.disabled = true;
     updateReviewStats();
+    syncRevise();
     return;
   }
 
@@ -366,6 +385,7 @@ function renderReview() {
     <article class="card review-card${cardClass}" data-id="${escapeHtml(item.id)}">
       <div class="rc-source">
         <div class="card-top">
+          <input type="checkbox" class="card-check" aria-label="이 답글 고르기" />
           ${inquiryMetaHtml(item)}
           <div class="card-badges">${primaryBadge}</div>
         </div>
@@ -380,6 +400,8 @@ function renderReview() {
         }">${escapeHtml(item.reply || '')}</textarea>
         <div class="reply-foot">
           <button type="button" class="regen-btn" data-id="${escapeHtml(item.id)}">다시 만들기</button>
+          <button type="button" class="regen-btn revise-btn">답글 고치기</button>
+          <button type="button" class="regen-btn undo-btn" hidden>이전 답글로</button>
           <span class="char-count">${(item.reply || '').length} / 2000</span>
         </div>
       </div>
@@ -392,12 +414,14 @@ function renderReview() {
       ta.closest('.card').querySelector('.char-count').textContent = `${ta.value.length} / 2000`;
       scheduleSaveDraft();
       updateReviewStatsFromUi();
+      syncRevise();
     });
   });
 
-  els.reviewList.querySelectorAll('.regen-btn').forEach((btn) => {
+  els.reviewList.querySelectorAll('.regen-btn[data-id]').forEach((btn) => {
     btn.addEventListener('click', () => onRegenerateDraftItem(btn.dataset.id, btn));
   });
+  bindReviseCards();
 
   updateReviewStats();
   updateReviewBanner();
@@ -631,6 +655,7 @@ async function onRegenerateDraftItem(id, buttonEl) {
   const systemPrompt = resolveInquirySystemPrompt(settings);
   if (buttonEl) {
     buttonEl.disabled = true;
+    buttonEl.dataset.busy = '1';
     buttonEl.textContent = '다시 만드는 중…';
   }
   showBanner(`#${targetId} 답글을 다시 만드는 중…`, 'info');
@@ -650,6 +675,7 @@ async function onRegenerateDraftItem(id, buttonEl) {
       if (chrome.runtime.lastError || !response?.ok) {
         if (buttonEl) {
           buttonEl.disabled = false;
+          buttonEl.dataset.busy = '';
           buttonEl.textContent = '다시 만들기';
         }
         showBanner(
@@ -660,7 +686,7 @@ async function onRegenerateDraftItem(id, buttonEl) {
       }
       const next = response.item;
       draftItems = draftItems.map((row) =>
-        String(row.id) === targetId ? { ...row, ...next } : row
+        String(row.id) === targetId ? replaceReply(row, next) : row
       );
       applyEnabled = false;
       await storageSet({

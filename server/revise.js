@@ -1,4 +1,4 @@
-/** 답글 고치기: 이미 만든 리뷰 답글을 판매자 부탁대로 손본다. + 모든 답글의 길이 상한 */
+/** 답글 고치기: 이미 만든 리뷰 · 상품문의 답글을 판매자 부탁대로 손본다. + 모든 답글의 길이 상한 */
 export const MAX_REVISE_REQUEST = 100;
 /** 화면의 답글 칸 크기와 같다 */
 export const MAX_REPLY_CHARS = { review: 1000, inquiry: 2000 };
@@ -6,13 +6,14 @@ export const MAX_REPLY_CHARS = { review: 1000, inquiry: 2000 };
 export const REPLY_MAX_OUTPUT_TOKENS = 4096;
 
 /** 고치기 부탁이 없으면 null, 잘못됐으면 오류 */
-export function parseRevise(revise) {
+export function parseRevise(revise, channel = 'review') {
   if (revise == null) return null;
   const request = String(revise.request || '').replace(/\s+/g, ' ').trim();
   const reply = String(revise.reply || '').trim();
   if (!request) throw new Error('어떻게 고칠지 적어 주세요.');
   if ([...request].length > MAX_REVISE_REQUEST) throw new Error(`고칠 내용은 ${MAX_REVISE_REQUEST}자까지 적을 수 있어요.`);
-  if (reply.length > MAX_REPLY_CHARS.review) throw new Error('지금 답글이 너무 길어요.');
+  if (channel === 'inquiry' && !reply) throw new Error('고칠 답글이 없어요.');
+  if (reply.length > MAX_REPLY_CHARS[channel]) throw new Error('지금 답글이 너무 길어요.');
   return { request, reply };
 }
 
@@ -32,6 +33,21 @@ export function buildReviseNote({ request, reply }) {
   ]
     .filter(Boolean)
     .join('\n')}`;
+}
+
+/**
+ * 상품문의 답글 고치기. 사실은 이미 확인된 「지금 답글」에서만 가져오므로 상품 정보를 다시 찾지 않는다.
+ */
+export function buildInquiryReviseContent(row, revise) {
+  return [
+    row.product && `이번 상품명: ${row.product}`,
+    `문의 내용:\n${row.content}`,
+    buildReviseNote(revise),
+    '지금 답글에 있는 사실, 숫자, 조건, 안내는 빠뜨리거나 바꾸지 마세요. 지금 답글에 없는 사실은 새로 넣지 마세요.',
+    '지금 답글이 확인 후 안내하겠다는 내용이면, 확인된 것처럼 단정하지 마세요.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 /** 상한을 넘으면 마지막으로 끝난 문장까지만 남긴다 */

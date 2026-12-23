@@ -38,7 +38,7 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
-import { buildReviseNote, clipReply, parseRevise, REPLY_MAX_OUTPUT_TOKENS } from './revise.js';
+import { buildInquiryReviseContent, buildReviseNote, clipReply, parseRevise, REPLY_MAX_OUTPUT_TOKENS } from './revise.js';
 import {
   addSupportMessage,
   addSupportReply,
@@ -1971,7 +1971,7 @@ app.post(
     }
     let revise = null;
     try {
-      if (channel === 'review') revise = parseRevise(req.body?.revise);
+      revise = parseRevise(req.body?.revise, channel);
     } catch (err) {
       res.status(400).json({ ok: false, error: err.message });
       return;
@@ -1981,9 +1981,9 @@ app.post(
     let verifiedFacts = null;
     let missingFacts = [];
     let officialSources = [];
-    const wantsFactLookup = channel === 'inquiry' && inquiryNeedsWebSearch(row);
+    const wantsFactLookup = channel === 'inquiry' && !revise && inquiryNeedsWebSearch(row);
 
-    if (channel === 'inquiry' && req.auth.mode === 'user') {
+    if (channel === 'inquiry' && !revise && req.auth.mode === 'user') {
       const userId = req.auth.user.id;
       const storeScope = {
         storeId: req.body?.storeId ?? req.body?.store_id,
@@ -2077,7 +2077,9 @@ app.post(
     const useFacts = channel === 'inquiry' && verifiedFacts != null;
     const judgment = evidence?.judgment || null;
     const userContent =
-      channel === 'inquiry'
+      channel === 'inquiry' && revise
+        ? buildInquiryReviseContent(row, revise)
+        : channel === 'inquiry'
         ? buildInquiryUserContent(row, req.body?.references || [], {
             webSearch: false,
             verifiedFacts: useFacts ? verifiedFacts : null,
@@ -2098,7 +2100,8 @@ app.post(
     let confirmation = null;
     if (channel === 'inquiry') {
       const refs = req.body?.references || [];
-      const facts = useFacts ? verifiedFacts || [] : [];
+      // 고칠 때는 판매자가 보고 있는 지금 답글의 내용이 근거다
+      const facts = revise ? [revise.reply] : useFacts ? verifiedFacts || [] : [];
       const guidelines = systemPrompt;
       let grounding = assessInquiryReplyGrounding(row, text, refs, facts, guidelines);
       if (!grounding.grounded) {

@@ -587,6 +587,9 @@
       <div class="value" id="applyStatus">미활성</div>
       </div>
       </div>
+      <div class="toolbar">
+      <button type="button" class="secondary" id="reviseAll">전체 선택</button>
+      </div>
       </div>
     </div>
     <div class="status-stack">
@@ -616,6 +619,19 @@
     <button type="button" class="stop" id="stopBtn" hidden>멈추기</button>
     <button type="button" class="primary" id="generateBtn" disabled>AI로 답글 만들기</button>
     </div>
+    <div class="revise-bar" id="reviseBar" hidden>
+    <div class="revise-top">
+    <div class="revise-title" role="status"><strong id="reviseTitle"></strong><span id="reviseUsage"></span></div>
+    <button type="button" class="secondary" id="reviseUndo" hidden>이전 답글로</button>
+    <button type="button" class="secondary" id="reviseClear">선택 해제</button>
+    <button type="button" class="stop" id="reviseStop" hidden>멈추기</button>
+    </div>
+    <div class="revise-chips" id="reviseChips"></div>
+    <form class="revise-form" id="reviseForm">
+    <input type="text" id="reviseInput" maxlength="100" autocomplete="off" aria-label="어떻게 고칠지 적기" placeholder="직접 적기 · 예: 조금 더 담백하게, 결론부터 먼저" />
+    <button type="submit" class="primary" id="reviseSend">고치기</button>
+    </form>
+    </div>
     <div class="footer-review" id="footerReview">
     <div class="summary" id="reviewSummary">답글을 읽고 필요하면 고친 뒤, 판매자센터에 넣을 준비를 하세요.</div>
     <div class="footer-actions">
@@ -635,6 +651,7 @@
   <script src="lib/inquiry-search.js"></script>
   <script src="lib/tone-presets.js"></script>
   <script src="lib/inquiry-knowledge-ui.js"></script>
+  <script src="lib/reply-revise.js"></script>
   <script src="inquiry-select.js"></script>
   <script src="lib/feedback-card.js"></script>
 </body>

@@ -2399,6 +2399,9 @@ button.style-reset-btn:hover {
 .support-notice { display: block; width: calc(100% - 32px); margin: 12px 16px 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--ss-green); color: #fff; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
 .support-notice[hidden] { display: none; }
 /* 어느 화면에서나 맨 아래에 보이는 문의 버튼 */
-.support-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--ss-line); background: var(--ss-surface); font-size: 13px; color: var(--ss-muted); }
-.support-bar button { width: auto; flex: none; margin: 0; padding: 8px 14px; border: 1px solid var(--ss-line-strong); border-radius: 10px; background: #fff; color: var(--ss-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.support-bar button:hover { background: var(--ss-green-soft); border-color: var(--ss-green-line); }
+.support-bar { flex: none; padding: 10px 16px 12px; border-top: 1px solid var(--ss-line); background: var(--ss-surface); }
+.support-bar button { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 16px; border: 0; border-radius: 12px; background: var(--ss-ink); color: #fff; font: inherit; font-size: 20px; text-align: left; cursor: pointer; }
+.support-bar button:hover { background: #3f3f46; }
+.support-bar svg { flex: none; color: var(--ss-green); }
+.support-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.4; color: #d4d4d8; }
+.support-text strong { display: block; font-size: 16px; font-weight: 800; color: #fff; }
