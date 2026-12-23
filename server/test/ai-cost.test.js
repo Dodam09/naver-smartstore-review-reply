@@ -162,3 +162,26 @@ test('사용량 정보가 없는 응답은 기록하지 않는다', async () => 
   const afterCalls = (await request('/api/admin/ai-cost?days=0', { headers: admin })).data.total.calls;
   assert.equal(afterCalls, before);
 });
+
+test('계정별 사용 내역: 그 계정 것만, 고치기는 따로, 빠진 횟수와 한 건씩 기록', async () => {
+  const user = registerUser({ email: 'cost3@example.com', password: 'password1', planId: 'none' });
+  const session = loginUser({ email: 'cost3@example.com', password: 'password1' });
+  const body = { channel: 'review', systemPrompt: '짧게', row: { content: '좋아요' } };
+  fakeGemini({ prompt: 1000, output: 100, thought: 50 });
+  await request('/api/generate-reply', { method: 'POST', token: session.token, body });
+  await request('/api/generate-reply', { method: 'POST', token: session.token, body: { ...body, revise: { request: '더 짧게', reply: '감사합니다' } } });
+
+  const url = `/api/admin/ai-cost/users/${user.id}`;
+  assert.equal((await request(url)).status, 403);
+  assert.equal((await request('/api/admin/ai-cost/users/999999', { headers: admin })).status, 404);
+  const { data } = await request(url, { headers: admin });
+  assert.equal(data.user.email, 'cost3@example.com');
+  assert.deepEqual([data.total.calls, data.total.promptTokens, data.total.thoughtTokens], [2, 2000, 100]);
+  assert.deepEqual(data.charged, { reply: 2, tone: 0 });
+  assert.deepEqual(data.byFeature.map((f) => f.label).sort(), ['답글 고치기(리뷰)', '리뷰 답글']);
+  assert.equal(data.items[0].feature, 'revise_review');
+  assert.equal(data.items.length, 2);
+  assert.equal(data.hasMore, false);
+  const older = (await request(`${url}?before=${data.items[0].id}`, { headers: admin })).data.items;
+  assert.deepEqual(older.map((i) => i.id), [data.items[1].id]);
+});

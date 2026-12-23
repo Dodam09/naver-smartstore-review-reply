@@ -18,6 +18,8 @@ const DEFAULT_PRICES = {
 const FEATURE_LABELS = {
   reply_review: '리뷰 답글',
   reply_inquiry: '문의 답글',
+  revise_review: '답글 고치기(리뷰)',
+  revise_inquiry: '답글 고치기(문의)',
   tone_review: '말투 만들기(리뷰)',
   tone_inquiry: '말투 만들기(문의)',
   knowledge_draft: '상품 지식 초안',
@@ -108,6 +110,49 @@ export function recordAiUsage({ model, usage }) {
 
 const KST = "'+9 hours'";
 
+export const USER_CALLS_PAGE = 100;
+
+/**
+ * 한 계정의 사용 내역. days: 최근 며칠(0이면 전체), before: 이 기록 번호보다 오래된 것만(더 보기).
+ * charged 는 사용자의 이용 횟수에서 실제로 빠진 수, calls 는 AI를 부른 수다(재시도 · 실패 포함이라 더 많을 수 있다).
+ */
+export function getUserAiUsage({ userId, days = 30, before = null }) {
+  ensureTable();
+  const db = getDb();
+  const uid = Number(userId);
+  const user = db.prepare('SELECT id, email, display_name AS displayName, plan_id AS planId FROM users WHERE id = ?').get(uid);
+  if (!user) return null;
+  const rate = usdKrw();
+  const span = Number(days) > 0 ? Math.floor(Number(days)) : 0;
+  const where = `WHERE user_id = ?${span ? ` AND date(created_at, ${KST}) >= date('now', ${KST}, '-${span - 1} days')` : ''}`;
+  const sums = `COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS promptTokens, COALESCE(SUM(output_tokens),0) AS outputTokens,
+    COALESCE(SUM(thought_tokens),0) AS thoughtTokens, COALESCE(SUM(cost_usd),0) AS costUsd`;
+  const krw = (row) => ({ ...row, costKrw: Math.round((row.costUsd || 0) * rate * 100) / 100 });
+  const labeled = (row) => ({ ...krw(row), label: FEATURE_LABELS[row.feature] || row.feature });
+
+  const beforeId = Number(before) > 0 ? Math.floor(Number(before)) : null;
+  const rows = db
+    .prepare(
+      `SELECT id, created_at AS at, feature, model, prompt_tokens AS promptTokens, output_tokens AS outputTokens,
+              thought_tokens AS thoughtTokens, cost_usd AS costUsd
+       FROM ai_usage_log ${where}${beforeId ? ' AND id < ?' : ''} ORDER BY id DESC LIMIT ${USER_CALLS_PAGE + 1}`
+    )
+    .all(...(beforeId ? [uid, beforeId] : [uid]));
+  const charged = Object.fromEntries(
+    db.prepare(`SELECT kind, COUNT(*) AS n FROM usage_logs ${where} GROUP BY kind`).all(uid).map((r) => [r.kind, r.n])
+  );
+  return {
+    user,
+    days: span,
+    total: krw(db.prepare(`SELECT ${sums} FROM ai_usage_log ${where}`).get(uid)),
+    charged: { reply: charged.reply || 0, tone: charged.tone || 0 },
+    byFeature: db.prepare(`SELECT feature, ${sums} FROM ai_usage_log ${where} GROUP BY feature ORDER BY costUsd DESC`).all(uid).map(labeled),
+    daily: db.prepare(`SELECT date(created_at, ${KST}) AS day, ${sums} FROM ai_usage_log ${where} GROUP BY day ORDER BY day DESC`).all(uid).map(krw),
+    items: rows.slice(0, USER_CALLS_PAGE).map(labeled),
+    hasMore: rows.length > USER_CALLS_PAGE,
+  };
+}
+
 /** 관리자 화면용 비용 현황. days: 최근 며칠(0이면 전체). */
 export function getAiCostReport({ days = 30 } = {}) {
   ensureTable();
@@ -146,7 +191,7 @@ export function getAiCostReport({ days = 30 } = {}) {
       `SELECT l.user_id AS userId, u.email, u.display_name AS displayName, u.plan_id AS planId, ${sumCols.replace(/\b(prompt_tokens|output_tokens|thought_tokens|cost_usd)\b/g, 'l.$1')}
        FROM ai_usage_log l LEFT JOIN users u ON u.id = l.user_id
        ${where.replace(/created_at/g, 'l.created_at')}
-       GROUP BY l.user_id ORDER BY costUsd DESC LIMIT 30`
+       GROUP BY l.user_id ORDER BY costUsd DESC LIMIT 500`
     )
     .all()
     .map(withKrw);

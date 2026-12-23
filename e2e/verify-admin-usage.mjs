@@ -1,0 +1,66 @@
+// 관리자 「계정별 사용 내역」 (임시 DB · 가짜 기록 · headless)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const out = process.argv[2] || 'out/admin-usage';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-usage-'));
+Object.assign(process.env, { DATA_DIR: tmp, DB_PATH: path.join(tmp, 'app.db'), ADMIN_SECRET: 'preview-secret', RENEWAL_ENABLED: 'false', BILLING_MOCK: 'true' });
+const { getDb } = await import('../server/db.js');
+const { getAiCostReport } = await import('../server/ai-cost.js');
+const { app } = await import('../server/index.js');
+const server = app.listen(0, '127.0.0.1');
+await new Promise((r) => server.once('listening', r));
+const d = getDb();
+getAiCostReport(); // 기록 표 만들기
+const user = (name) => Number(d.prepare(`INSERT INTO users (email, password_hash, auth_provider, display_name) VALUES (?, 'x', 'google', ?)`).run(`${name}@test.kr`, name).lastInsertRowid);
+const [a, b] = [user('맑은 고래'), user('<b>느린</b> 거북')];
+const add = (uid, i, feature) => {
+  const at = `datetime('now', '-${i % 12} days', '-${i % 20} minutes')`;
+  d.prepare(`INSERT INTO ai_usage_log (created_at, user_id, feature, model, prompt_tokens, output_tokens, thought_tokens, cost_usd) VALUES (${at}, ?, ?, 'gemini-3.8-flash', ?, ?, ?, ?)`).run(uid, feature, 2000 + i, 120 + (i % 60), 300 + i, 0.003);
+  d.prepare(`INSERT INTO usage_logs (user_id, period, kind, channel, created_at) VALUES (?, '2026-12', 'reply', 'review', ${at})`).run(uid);
+};
+for (let i = 0; i < 130; i += 1) add(a, i, ['reply_review', 'reply_inquiry', 'revise_review'][i % 3]);
+for (let i = 0; i < 5; i += 1) add(b, i, 'reply_review');
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+page.setDefaultTimeout(6000);
+const errors = [];
+const checks = {};
+page.on('pageerror', (e) => errors.push(e.message));
+await page.goto(`http://127.0.0.1:${server.address().port}/admin.html`);
+await page.fill('#adminSecret', 'preview-secret');
+await page.click('#loginBtn');
+await page.click('[data-admin-tab="aicost"]');
+await page.waitForSelector('#aiByUser .link-btn');
+await page.fill('#aiUserSearch', '거북');
+checks['계정 찾기'] = (await page.locator('#aiByUser tbody tr:visible').count()) === 1;
+await page.fill('#aiUserSearch', '');
+await page.click('#aiByUser .link-btn >> text=맑은 고래');
+await page.waitForSelector('#usageCalls tbody tr');
+checks['그 계정 것만'] = (await page.textContent('#usageBody .stats')).includes('130회');
+checks['기능별로 나뉨'] = (await page.textContent('#usageBody')).includes('답글 고치기(리뷰)');
+await page.screenshot({ path: `${out}-1.png` });
+checks['100건씩 보임'] = (await page.locator('#usageCalls tbody tr').count()) === 100;
+await page.click('#usageMore');
+await page.waitForFunction(() => document.querySelectorAll('#usageCalls tbody tr').length === 130);
+checks['더 보기'] = !(await page.isVisible('#usageMore'));
+await page.click('#usageDaysSeg [data-days="7"]');
+await page.waitForFunction(() => !document.querySelector('#usageBody .stats').textContent.includes('130회'));
+checks['기간 바꾸기'] = (await page.locator('#usageDaysSeg .active').textContent()) === '7일';
+await page.click('#usageClose');
+await page.click('[data-admin-tab="users"]');
+await page.click(`[data-user-id="${b}"] .usage-open`);
+await page.waitForSelector('#usageCalls tbody tr');
+checks['계정 화면에서도 열림'] = (await page.textContent('#usageTitle')) === '<b>느린</b> 거북' && (await page.locator('#usageCalls tbody tr').count()) === 5;
+await page.keyboard.press('Escape');
+await page.setViewportSize({ width: 390, height: 800 });
+await page.click(`[data-user-id="${a}"] .usage-open`);
+await page.waitForSelector('#usageCalls tbody tr');
+checks['휴대폰에서 안 넘침'] = await page.evaluate(() => { const x = document.getElementById('usageDialog'); return x.scrollWidth <= x.clientWidth && x.getBoundingClientRect().right <= innerWidth; });
+await page.screenshot({ path: `${out}-2.png` });
+console.log(JSON.stringify({ checks, errors }, null, 1));
+await browser.close();
+process.exit(Object.values(checks).every(Boolean) && !errors.length ? 0 : 1);

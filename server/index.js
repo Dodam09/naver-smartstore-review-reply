@@ -163,7 +163,7 @@ import {
   getKakaoRedirectUri,
   isKakaoConfigured,
 } from './kakao.js';
-import { aiCostContext, getAiCostReport } from './ai-cost.js';
+import { aiCostContext, getAiCostReport, getUserAiUsage } from './ai-cost.js';
 import {
   getMaintenanceState,
   maintenanceGate,
@@ -1091,6 +1091,20 @@ app.get('/api/admin/ai-cost', requireAdmin, (req, res) => {
   }
 });
 
+app.get('/api/admin/ai-cost/users/:id', requireAdmin, (req, res) => {
+  try {
+    const days = req.query.days === undefined ? 30 : Number(req.query.days);
+    const report = getUserAiUsage({ userId: req.params.id, days: Number.isFinite(days) ? days : 30, before: req.query.before });
+    if (!report) {
+      res.status(404).json({ ok: false, error: '계정을 찾을 수 없습니다.' });
+      return;
+    }
+    res.json({ ok: true, ...report });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
 // 점검 모드 — 관리자 화면에서 켜기·끄기·예약
 app.get('/api/admin/maintenance', requireAdmin, (_req, res) => {
   res.json({ ok: true, settings: readMaintenanceSettings(), state: getMaintenanceState() });
@@ -1941,7 +1955,7 @@ app.post(
   '/api/generate-reply',
   maintenanceGate,
   authenticate,
-  aiCostContext((req) => (req.body?.channel === 'inquiry' ? 'reply_inquiry' : 'reply_review')),
+  aiCostContext((req) => `${req.body?.revise ? 'revise' : 'reply'}_${req.body?.channel === 'inquiry' ? 'inquiry' : 'review'}`),
   async (req, res) => {
   const signal = attachClientAbort(req, res);
   const work = async () => {
