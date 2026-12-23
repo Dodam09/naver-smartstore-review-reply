@@ -1,4 +1,4 @@
-// 답글 고치기: 고른 답글만 부탁대로 바뀌고, 되돌릴 수 있는지 (headless · 서버는 가짜 응답)
+// 답글 고치기 (리뷰 · 상품문의): 고른 답글만 부탁대로 바뀌고, 되돌릴 수 있는지 (headless · 서버는 가짜 응답)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -130,6 +130,55 @@ await page.waitForTimeout(200);
 await page.screenshot({ path: `${out}-5.png` });
 await page.click('#tabSelect');
 checks['다른 탭에서는 안 보임'] = !(await page.isVisible('#reviseBar'));
+
+// ---------- 상품문의 ----------
+used = 2;
+delay = 200;
+await page.setViewportSize({ width: 1180, height: 860 });
+const inquiries = [
+  { id: '11', reply: '30도 이하 물로 세탁해 주세요.', judgment: 'AUTO_ANSWERABLE' },
+  { id: '12', reply: '확인 후 안내드리겠습니다.', judgment: 'SELLER_CONFIRM', needsConfirm: true },
+  { id: '13', reply: '', needsManual: true },
+].map((x) => ({ product: '순면 수건 10장', inquiryContent: '세탁기에 돌려도 되나요?', writer: 'abc***', aiReply: x.reply, originalReply: x.reply, ...x }));
+await page.evaluate(([k, d]) => chrome.storage.local.set({
+  [k]: { systemPrompt: '[말투] 공손하게', inquirySystemPrompt: '[말투] 공손하고 짧게 쓴다. 이모지는 쓰지 않는다.' },
+  smartstoreInquiryDraft: { items: d, updatedAt: Date.now() },
+}), [settingsKey, inquiries]);
+await page.goto(`${base}/inquiry-select.html#review`);
+await page.reload();
+await page.waitForSelector('.review-card');
+await page.waitForTimeout(600);
+const draft = async (id) => (await page.evaluate(() => chrome.storage.local.get('smartstoreInquiryDraft'))).smartstoreInquiryDraft.items.find((i) => i.id === id);
+checks['문의: 빈 답글은 못 고름'] = await page.isDisabled('.review-card[data-id="13"] .card-check');
+await page.click('#reviseAll');
+checks['문의: 전체 선택은 채워진 것만'] = (await page.textContent('#reviseTitle')).startsWith('2건');
+await page.screenshot({ path: `${out}-6.png` });
+const n = calls.length;
+await page.click('.chip >> text=더 친근하게');
+await page.waitForFunction(() => reviseRun);
+await idle();
+checks['문의: 고른 것만 바뀜'] = (await reply('11')) === '[더 친근하게] 새 답글 11' && (await reply('12')).startsWith('[더 친근') && (await reply('13')) === '';
+checks['문의: 문의로 보냄'] = calls.length - n === 2 && calls.slice(n).every((c) => c.channel === 'inquiry' && c.revise.reply && c.systemPrompt.includes('짧게'));
+const d12 = await draft('12');
+checks['문의: 확인 필요 표시 유지'] = d12.needsConfirm === true && d12.judgment === 'SELLER_CONFIRM' && (await page.locator('.review-card[data-id="12"] .card-badges .badge').count()) === 1;
+await page.click('#saveDraftBtn');
+await page.waitForTimeout(300);
+const learned = () => page.evaluate(async (k) => ((await chrome.storage.local.get(k))[k].inquiryUserGuidelines || []).length, settingsKey);
+checks['문의: 고친 말투를 지침으로 잘못 배우지 않음'] = (await learned()) === 0;
+await page.click('.review-card[data-id="12"] .undo-btn');
+await page.waitForTimeout(200);
+await page.click('#saveDraftBtn');
+await page.waitForTimeout(300);
+checks['문의: 이전 답글로'] = (await reply('12')) === '확인 후 안내드리겠습니다.' && (await learned()) === 0;
+await page.fill('.reply-input[data-id="13"]', '네, 세탁기 사용 가능합니다.');
+checks['문의: 직접 쓰면 고를 수 있음'] = await page.isEnabled('.review-card[data-id="13"] .card-check');
+await page.click('.review-card[data-id="13"] .revise-btn');
+await page.fill('#reviseInput', '결론부터');
+await page.click('#reviseSend');
+await page.waitForFunction(() => document.querySelector('.reply-input[data-id="13"]').value.startsWith('[결론'));
+await idle();
+checks['문의: 직접 쓴 답도 고침'] = calls.at(-1).revise.reply === '네, 세탁기 사용 가능합니다.';
+await page.screenshot({ path: `${out}-7.png` });
 console.log(JSON.stringify({ checks, errors }, null, 1));
 await context.close();
 process.exit(Object.values(checks).every(Boolean) && !errors.length ? 0 : 1);

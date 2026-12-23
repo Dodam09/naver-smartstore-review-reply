@@ -60,6 +60,24 @@ let replyUsageCache = null;
 let replyUsageLoading = false;
 let replyUsageNoLogin = false;
 
+/** 답글 고치기(lib/reply-revise.js)가 이 화면에서 쓰는 것 */
+const revisePage = {
+  messageType: 'REGENERATE_REVIEW_DRAFT',
+  maxLength: 1000,
+  isAnswered: (id) => isAnswered(id),
+  canRevise: (item) => !isAnswered(item.id),
+  isBusy: () => isBulkSubmitting,
+  async prepare() {
+    const settings = (await storageGet(CONFIG.SETTINGS_KEY))[CONFIG.SETTINGS_KEY] || {};
+    return { apiKey: settings.apiKey || '', systemPrompt: settings.systemPrompt || '' };
+  },
+  save: () =>
+    storageSet({
+      [CONFIG.DRAFT_KEY]: { items: draftItems, submittedIds: [...submittedIds], updatedAt: stampDraft() },
+      [CONFIG.APPLY_ENABLED_KEY]: false,
+    }),
+};
+
 init();
 
 async function init() {
@@ -378,7 +396,7 @@ async function onRegenerateReviewItem(id, buttonEl) {
       }
       // 다른 카드에서 고치던 내용은 지키고, 이 카드만 새 답글로 바꾼다.
       draftItems = collectItemsFromUi().map((row) =>
-        String(row.id) === targetId ? { ...row, prevReply: row.reply, reply: response.reply } : row
+        String(row.id) === targetId ? replaceReply(row, { reply: response.reply }) : row
       );
       applyEnabled = false;
       await storageSet({

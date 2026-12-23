@@ -1331,6 +1331,16 @@ async function regenerateInquiryDraftItem(payload = {}) {
   const check = await ensureReplyGenerationAllowed(1);
   if (!check.ok) throw new Error(check.message);
 
+  // 고치기: 글만 바꾸고 판정 · 근거는 그대로 둔다 (저장은 화면이 한다)
+  if (payload.revise) {
+    const { text } = await generateInquiryReply(
+      apiKey, systemPrompt, row, payload.model || CONFIG.GEMINI_MODEL, null, [], payload.revise
+    );
+    if (!String(text || '').trim()) throw new Error('답글을 고치지 못했어요. 다시 눌러 주세요.');
+    const session = await loadAuthSession().catch(() => null);
+    return { reply: text, usage: session?.usage || null };
+  }
+
   let references = [];
   try {
     references = await loadInquiryReferencesForRow(row);
@@ -1574,7 +1584,7 @@ async function runTestInquiryReply(payload = {}) {
   };
 }
 
-async function generateInquiryReply(apiKey, systemPrompt, row, model, signal, references = []) {
+async function generateInquiryReply(apiKey, systemPrompt, row, model, signal, references = [], revise = null) {
   if (useAiProxy()) {
     const data = await postAiApi(
       '/api/generate-reply',
@@ -1584,6 +1594,7 @@ async function generateInquiryReply(apiKey, systemPrompt, row, model, signal, re
         row,
         references,
         model: model || CONFIG.GEMINI_MODEL,
+        ...(revise ? { revise } : {}),
       },
       signal
     );
