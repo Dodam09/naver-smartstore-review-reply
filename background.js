@@ -1200,7 +1200,7 @@ async function callGeminiText(_apiKey, _userText, _model, _options = {}) {
   );
 }
 
-async function generateReply(apiKey, systemPrompt, row, model, signal) {
+async function generateReply(apiKey, systemPrompt, row, model, signal, revise = null) {
   if (useAiProxy()) {
     const data = await postAiApi(
       '/api/generate-reply',
@@ -1209,6 +1209,7 @@ async function generateReply(apiKey, systemPrompt, row, model, signal) {
         systemPrompt,
         row,
         model: model || CONFIG.GEMINI_MODEL,
+        ...(revise ? { revise } : {}),
       },
       signal
     );
@@ -1286,7 +1287,7 @@ async function regenerateReviewDraftItem(payload = {}) {
   const check = await ensureReplyGenerationAllowed(1);
   if (!check.ok) throw new Error(check.message);
 
-  const reply = await generateReply(apiKey, systemPrompt, row, payload.model || CONFIG.GEMINI_MODEL, null);
+  const reply = await generateReply(apiKey, systemPrompt, row, payload.model || CONFIG.GEMINI_MODEL, null, payload.revise || null);
   if (!String(reply || '').trim()) throw new Error('답글을 만들지 못했어요. 다시 눌러 주세요.');
   const session = await loadAuthSession().catch(() => null);
   return { reply, usage: session?.usage || null };
