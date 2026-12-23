@@ -292,6 +292,8 @@
       .appbar-inner { flex-wrap: wrap; }
       .tabs { margin-left: 0; order: 3; width: 100%; overflow-x: auto; }
     }
+    .tabs { max-width: 100%; overflow-x: auto; }
+    .tabs .tab { white-space: nowrap; flex: none; }
   </style>
 </head>
 <body>
@@ -318,6 +320,7 @@
           <button class="tab active" type="button" data-admin-tab="journey">사용자 여정</button>
           <button class="tab" type="button" data-admin-tab="users">계정 · 구독</button>
           <button class="tab" type="button" data-admin-tab="replies">답글 기록</button>
+          <button class="tab" type="button" data-admin-tab="feedback">의견</button>
           <button class="tab" type="button" data-admin-tab="orders">결제</button>
           <button class="tab" type="button" data-admin-tab="aicost">AI 비용</button>
           <button class="tab" type="button" data-admin-tab="maint">점검</button>
@@ -465,6 +468,17 @@
           </div>
         </div>
         <div class="card"><div id="replyLogsBody"></div></div>
+      </section>
+
+      <!-- 의견 -->
+      <section data-admin-panel="feedback" class="hidden">
+        <div class="page-title">
+          <div>
+            <h1>의견</h1>
+            <p>답글을 만들어 본 사람이 남긴 평가와 의견입니다.</p>
+          </div>
+        </div>
+        <div class="card"><div id="feedbackBody"></div></div>
       </section>
 
       <!-- AI 비용 -->
@@ -1113,6 +1127,22 @@
 
     /* ───────── 답글 기록 · 결제 ───────── */
 
+    const RATING_BADGE = {
+      good: '<span class="badge green">좋아요</span>',
+      soso: '<span class="badge amber">그저 그래요</span>',
+      bad: '<span class="badge red">별로예요</span>',
+    };
+
+    async function loadFeedback() {
+      const { items = [] } = await adminApi('/api/admin/feedback');
+      $('feedbackBody').innerHTML = items.length ? items.map((f, i) => `
+        <div style="${i ? 'margin-top:14px;padding-top:14px;border-top:1px solid var(--line);' : ''}">
+          <div>${RATING_BADGE[f.rating] || ''} <b>${escapeHtml(f.displayName || f.email || `#${f.userId}`)}</b>${f.isOwner ? ' <span class="muted">(내 계정)</span>' : ''}</div>
+          ${f.texts.map((t) => `<div style="margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(t)}</div>`).join('') || '<div class="muted" style="margin-top:6px">자세한 의견 없음</div>'}
+          <div class="user-meta">${escapeHtml(f.email || '')} · v${escapeHtml(f.version || '-')} · ${escapeHtml(formatKst(f.at))}</div>
+        </div>`).join('') : '<div class="empty">아직 들어온 의견이 없습니다.</div>';
+    }
+
     function renderReplyLogs(logs) {
       const body = $('replyLogsBody');
       if (!logs.length) { body.innerHTML = '<div class="empty">아직 만든 답글이 없습니다.</div>'; return; }
@@ -1300,7 +1330,7 @@
     }
 
     async function loadAll() {
-      await Promise.all([loadDashboard(), loadJourney(), loadAiCost(), loadMaintenance()]);
+      await Promise.all([loadDashboard(), loadJourney(), loadAiCost(), loadMaintenance(), loadFeedback()]);
       $('updatedAt').textContent = `${formatKst(new Date().toISOString()).slice(11)} 기준`;
     }
 
@@ -1338,7 +1368,7 @@
     }
 
     function setAdminTab(name) {
-      const tabs = ['journey', 'users', 'replies', 'orders', 'aicost', 'maint'];
+      const tabs = ['journey', 'users', 'replies', 'feedback', 'orders', 'aicost', 'maint'];
       const next = tabs.includes(name) ? name : 'journey';
       document.querySelectorAll('[data-admin-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.adminTab === next));
       document.querySelectorAll('[data-admin-panel]').forEach((panel) => panel.classList.toggle('hidden', panel.dataset.adminPanel !== next));

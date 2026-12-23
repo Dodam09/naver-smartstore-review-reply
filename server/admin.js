@@ -13,6 +13,7 @@ import {
   upgradeUserSubscription,
 } from './db.js';
 import { getFunnelSummary } from './analytics.js';
+import { listFeedback } from './feedback.js';
 import { isOwnerUser } from './owner-filter.js';
 import { getPlan, listPaidPlans, normalizePaidPlanId } from './plans.js';
 import {
@@ -141,6 +142,18 @@ export function getAdminDashboard() {
     users: rows,
     ownerUsers,
   };
+}
+
+export function adminListFeedback() {
+  return listFeedback().map((item) => {
+    const user = findUserById(item.userId);
+    return {
+      ...item,
+      email: user?.email || null,
+      displayName: user?.display_name || null,
+      isOwner: isOwnerUser(item.userId),
+    };
+  });
 }
 
 export function adminGetUser(userId) {

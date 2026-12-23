@@ -73,6 +73,14 @@ const reached = await page.$$eval('#funnel .f-fill-label', (els) => els.map((e) 
 await page.click('[data-admin-tab="users"]');
 await page.screenshot({ path: `${out}-users.png` });
 await page.setViewportSize({ width: 420, height: 900 });
+const { saveFeedback } = await import('../server/feedback.js');
+const someUsers = d.prepare('SELECT id FROM users LIMIT 2').all();
+saveFeedback({ userId: someUsers[0].id, rating: 'soso', text: '말투가 조금 딱딱해요. 이모티콘을 넣을 수 있으면 좋겠어요.', version: '1.6.8' });
+saveFeedback({ userId: someUsers[1].id, rating: 'good', version: '1.6.8' });
+await page.click('#refreshBtn');
+await page.waitForTimeout(800);
+await page.click('[data-admin-tab="feedback"]');
+await page.screenshot({ path: `${out}-feedback.png` });
 await page.click('[data-admin-tab="journey"]');
 await page.screenshot({ path: `${out}-mobile.png` });
 console.log(JSON.stringify({ reached, errors }));

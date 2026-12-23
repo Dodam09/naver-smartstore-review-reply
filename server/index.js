@@ -38,6 +38,7 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
+import { listFeedback, saveFeedback } from './feedback.js';
 import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall, setOwnerMark } from './analytics.js';
 import { ownerCounts } from './owner-filter.js';
 import { buildJourneyReport, buildTodayInstalls } from './journey.js';
@@ -47,6 +48,7 @@ import {
   adminChangePlanKeepExpiry,
   adminDeactivateSubscription,
   adminGetUser,
+  adminListFeedback,
   adminUndoCancelSubscription,
   getAdminDashboard,
 } from './admin.js';
@@ -989,6 +991,22 @@ app.post('/api/analytics/event', (req, res) => {
   }
 });
 
+// 써 본 사람의 의견
+app.post('/api/feedback', authenticate, (req, res) => {
+  if (!requireUserAuth(req, res)) return;
+  try {
+    saveFeedback({
+      userId: req.auth.user.id,
+      rating: req.body?.rating,
+      text: req.body?.text,
+      version: req.body?.version,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
 // 크롬이 확장을 삭제할 때 이 주소를 연다 (setUninstallURL) → 익명 설치 ID로 '삭제' 기록
 app.get('/api/analytics/uninstall', (req, res) => {
   try {
@@ -1043,6 +1061,14 @@ app.post('/api/admin/analytics/reset', requireAdmin, (req, res) => {
       return res.status(400).json({ ok: false, error: '확인 값이 없습니다.' });
     }
     res.json({ ok: true, ...backupAndResetAnalytics() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.get('/api/admin/feedback', requireAdmin, (_req, res) => {
+  try {
+    res.json({ ok: true, items: adminListFeedback() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }
