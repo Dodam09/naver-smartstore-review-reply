@@ -38,6 +38,7 @@ import {
   prepareReviewCheckout,
   refundBillingOrder,
 } from './billing.js';
+import { addSupportPost, addSupportReply, listSupportPosts } from './support.js';
 import { listFeedback, saveFeedback } from './feedback.js';
 import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall, setOwnerMark } from './analytics.js';
 import { ownerCounts } from './owner-filter.js';
@@ -49,6 +50,7 @@ import {
   adminDeactivateSubscription,
   adminGetUser,
   adminListFeedback,
+  adminListSupport,
   adminUndoCancelSubscription,
   getAdminDashboard,
 } from './admin.js';
@@ -1007,6 +1009,22 @@ app.post('/api/feedback', authenticate, (req, res) => {
   }
 });
 
+// 문의 게시판: 본인 글과 답만 보인다
+app.get('/api/support', authenticate, (req, res) => {
+  if (!requireUserAuth(req, res)) return;
+  res.json({ ok: true, items: listSupportPosts({ userId: req.auth.user.id }) });
+});
+
+app.post('/api/support', authenticate, (req, res) => {
+  if (!requireUserAuth(req, res)) return;
+  try {
+    addSupportPost({ userId: req.auth.user.id, text: req.body?.text, version: req.body?.version });
+    res.json({ ok: true, items: listSupportPosts({ userId: req.auth.user.id }) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
 // 크롬이 확장을 삭제할 때 이 주소를 연다 (setUninstallURL) → 익명 설치 ID로 '삭제' 기록
 app.get('/api/analytics/uninstall', (req, res) => {
   try {
@@ -1071,6 +1089,23 @@ app.get('/api/admin/feedback', requireAdmin, (_req, res) => {
     res.json({ ok: true, items: adminListFeedback() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.get('/api/admin/support', requireAdmin, (_req, res) => {
+  try {
+    res.json({ ok: true, items: adminListSupport() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
+app.post('/api/admin/support/:id/reply', requireAdmin, (req, res) => {
+  try {
+    addSupportReply({ id: req.params.id, text: req.body?.text });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
   }
 });
 

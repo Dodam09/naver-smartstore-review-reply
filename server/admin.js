@@ -14,6 +14,7 @@ import {
 } from './db.js';
 import { getFunnelSummary } from './analytics.js';
 import { listFeedback } from './feedback.js';
+import { listSupportPosts } from './support.js';
 import { isOwnerUser } from './owner-filter.js';
 import { getPlan, listPaidPlans, normalizePaidPlanId } from './plans.js';
 import {
@@ -145,7 +146,15 @@ export function getAdminDashboard() {
 }
 
 export function adminListFeedback() {
-  return listFeedback().map((item) => {
+  return withUserNames(listFeedback());
+}
+
+export function adminListSupport() {
+  return withUserNames(listSupportPosts());
+}
+
+function withUserNames(items) {
+  return items.map((item) => {
     const user = findUserById(item.userId);
     return {
       ...item,

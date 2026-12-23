@@ -2394,3 +2394,8 @@ button.style-reset-btn:hover {
 .sample-flow-status:empty {
   display: none;
 }
+
+/* 문의에 새 답이 왔을 때 */
+.support-notice { display: block; width: calc(100% - 32px); margin: 12px 16px 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--ss-green); color: #fff; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
+.support-notice[hidden] { display: none; }
+#openSupportBtn { margin-top: 12px; }
