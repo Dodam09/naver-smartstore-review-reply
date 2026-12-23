@@ -45,6 +45,7 @@ import {
   listSupportPosts,
   readSupportImage,
   saveSupportImage,
+  saveSupportReplyImage,
 } from './support.js';
 import { listFeedback, saveFeedback } from './feedback.js';
 import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall, setOwnerMark } from './analytics.js';
@@ -1139,9 +1140,17 @@ app.get('/api/admin/support', requireAdmin, (_req, res) => {
   }
 });
 
+app.post('/api/admin/support/:id/images', requireAdmin, express.raw({ type: 'image/jpeg', limit: '2mb' }), (req, res) => {
+  try {
+    res.json({ ok: true, id: saveSupportReplyImage({ id: req.params.id, data: req.body }) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || String(err) });
+  }
+});
+
 app.post('/api/admin/support/:id/reply', requireAdmin, (req, res) => {
   try {
-    addSupportReply({ id: req.params.id, text: req.body?.text });
+    addSupportReply({ id: req.params.id, text: req.body?.text, images: req.body?.images });
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message || String(err) });

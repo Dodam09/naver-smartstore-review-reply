@@ -296,6 +296,11 @@
     .badge[hidden] { display: none; }
     .chat { margin-top: 10px; max-width: 85%; width: fit-content; padding: 10px 12px; border-radius: 10px; background: #f1f3f5; overflow-wrap: anywhere; }
     .chat.mine { margin-left: auto; background: #e7f8ee; }
+    .reply-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .reply-thumbs:not(:empty) { margin-top: 10px; }
+    .reply-thumbs > div { position: relative; }
+    .reply-thumbs img { display: block; width: 76px; height: 76px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+    .reply-thumbs button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; line-height: 1; cursor: pointer; }
     .chat-meta { font-size: 12px; color: var(--muted); }
     .chat-img { display: block; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: zoom-in; }
     .chat-img img { display: block; max-width: 260px; max-height: 260px; border-radius: 8px; border: 1px solid var(--line); }
@@ -1180,17 +1185,28 @@
               ${m.images.map((id) => `<button type="button" class="chat-img" data-img="${escapeHtml(id)}" aria-label="사진 크게 보기">사진 불러오는 중…</button>`).join('')}
             </div>`).join('')}
           <textarea class="field" rows="3" maxlength="2000" aria-label="답 쓰기" placeholder="답 쓰기" style="display:block;width:100%;box-sizing:border-box;margin-top:10px;font:inherit;resize:vertical"></textarea>
-          <button type="button" class="btn primary sm send-reply" style="margin-top:8px">답 보내기</button>
+          <div class="reply-thumbs"></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+            <button type="button" class="btn sm add-photo">사진 넣기</button>
+            <button type="button" class="btn primary sm send-reply">답 보내기</button>
+            <span class="muted" style="font-size:12px">3장까지 · 붙여넣기(Ctrl+V) 가능</span>
+            <input type="file" accept="image/*" multiple hidden />
+          </div>
         </div>`).join('') : '<div class="empty">아직 들어온 문의가 없습니다.</div>';
       body.querySelectorAll('[data-img]').forEach(loadSupportImage);
       body.querySelectorAll('[data-post]').forEach((row) => {
         const btn = row.querySelector('.send-reply');
         const input = row.querySelector('textarea');
+        const photos = bindReplyPhotos(row, input);
         btn.addEventListener('click', async () => {
-          if (!input.value.trim()) { showToast('답을 적어 주세요.', true); return; }
+          if (!input.value.trim() && !photos.list.length) { showToast('답을 적거나 사진을 넣어 주세요.', true); return; }
           btn.disabled = true;
           try {
-            await adminApi(`/api/admin/support/${row.dataset.post}/reply`, { method: 'POST', body: { text: input.value } });
+            for (const photo of photos.list) {
+              // 다시 보낼 때 이미 올라간 사진은 또 올리지 않는다
+              if (!photo.id) photo.id = await uploadReplyPhoto(row.dataset.post, photo.blob);
+            }
+            await adminApi(`/api/admin/support/${row.dataset.post}/reply`, { method: 'POST', body: { text: input.value, images: photos.list.map((p) => p.id) } });
             showToast('답을 보냈습니다.');
             await loadSupport();
           } catch (err) {
@@ -1201,13 +1217,87 @@
       });
     }
 
+    async function uploadReplyPhoto(postId, blob) {
+      const res = await fetch(`/api/admin/support/${postId}/images`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/jpeg', 'X-Admin-Secret': getSecret() },
+        body: blob,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '사진을 올리지 못했습니다.');
+      return data.id;
+    }
+
+    /** 큰 사진은 긴 쪽 1600으로 줄여 JPEG로 바꾼다 */
+    async function shrinkPhoto(file) {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error())), 'image/jpeg', 0.8));
+    }
+
+    function bindReplyPhotos(row, input) {
+      const photos = { list: [] };
+      const thumbs = row.querySelector('.reply-thumbs');
+      const file = row.querySelector('input[type="file"]');
+      const draw = () => {
+        thumbs.replaceChildren(...photos.list.map((photo) => {
+          const box = document.createElement('div');
+          const img = new Image();
+          img.src = photo.url;
+          img.alt = '넣은 사진';
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.textContent = '×';
+          remove.setAttribute('aria-label', '사진 빼기');
+          remove.addEventListener('click', () => {
+            photos.list = photos.list.filter((p) => p !== photo);
+            draw();
+          });
+          box.append(img, remove);
+          return box;
+        }));
+      };
+      const add = async (files) => {
+        for (const f of files) {
+          if (photos.list.length >= 3) { showToast('사진은 3장까지 넣을 수 있습니다.', true); break; }
+          try {
+            const blob = await shrinkPhoto(f);
+            photos.list.push({ blob, url: URL.createObjectURL(blob) });
+          } catch (_) {
+            showToast('이 파일은 사진으로 읽지 못했습니다.', true);
+          }
+        }
+        draw();
+      };
+      row.querySelector('.add-photo').addEventListener('click', () => file.click());
+      file.addEventListener('change', () => {
+        const picked = [...file.files];
+        file.value = '';
+        add(picked);
+      });
+      input.addEventListener('paste', (e) => {
+        const pasted = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+        if (!pasted.length) return;
+        e.preventDefault();
+        add(pasted);
+      });
+      return photos;
+    }
+
     async function loadSupportImage(btn) {
       try {
         const res = await fetch(`/api/admin/support/images/${btn.dataset.img}`, { headers: { 'X-Admin-Secret': getSecret() } });
         if (!res.ok) throw new Error();
         const img = new Image();
         img.src = URL.createObjectURL(await res.blob());
-        img.alt = '손님이 보낸 사진';
+        img.alt = '문의에 올라온 사진';
         btn.replaceChildren(img);
         btn.addEventListener('click', () => window.open(img.src, '_blank'));
       } catch (_) {

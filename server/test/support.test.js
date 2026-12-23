@@ -84,6 +84,16 @@ test('support board: only the writer and the admin see a post, admin replies', a
     assert.equal((await call('/api/support', { token: tb, body: { text: 'x', images: [imageId] } })).status, 400);
     post = (await call('/api/support', { token: ta, body: { id, text: '', images: [imageId] } })).items[0];
     assert.deepEqual(post.messages.at(-1).images, [imageId]);
+
+    // 사장님이 넣은 사진은 그 손님만 볼 수 있다
+    const adminUpload = (headers) => fetch(`${base}/api/admin/support/${id}/images`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', ...headers }, body: jpg });
+    assert.equal((await adminUpload({ Authorization: `Bearer ${ta}` })).status, 403);
+    const replyImage = (await (await adminUpload({ 'X-Admin-Secret': 'test-admin-secret' })).json()).id;
+    assert.equal((await call(replyUrl, { admin: true, body: { text: '', images: [replyImage] } })).status, 200);
+    post = (await call('/api/support', { token: ta })).items[0];
+    assert.deepEqual([post.messages.at(-1).from, post.messages.at(-1).images], ['admin', [replyImage]]);
+    assert.equal(await imageStatus(`/api/support/images/${replyImage}`, { Authorization: `Bearer ${ta}` }), 200);
+    assert.equal(await imageStatus(`/api/support/images/${replyImage}`, { Authorization: `Bearer ${tb}` }), 404);
   } finally {
     server.close();
   }
