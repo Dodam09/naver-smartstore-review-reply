@@ -12,17 +12,22 @@ const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(
   viewport: { width: 1180, height: 860 },
   args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
 });
-const limit = 12;
+const limit = 13;
 let used = 2;
 const usage = () => ({ replyUsed: used, replyLimit: limit, replyRemaining: limit - used, trial: true });
 const calls = [];
 let failFor = '';
 let delay = 250;
+let gatewayErrors = 0; // 배포 중 서버 앞단이 주는 502
 await context.route(/^https?:\/\//, async (route) => {
   const url = route.request().url();
   const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
   if (url.includes('/api/generate-reply')) {
     const body = JSON.parse(route.request().postData());
+    if (gatewayErrors > 0) {
+      gatewayErrors -= 1;
+      return route.fulfill({ status: 502, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"status":"error","code":502,"message":"Application failed to respond"}' });
+    }
     calls.push(body);
     await new Promise((r) => setTimeout(r, delay));
     if (body.row.id === failFor) return json({ ok: false, error: '잠시 뒤 다시 해 주세요.' }, 400);
@@ -63,7 +68,7 @@ await page.screenshot({ path: `${out}-1.png` });
 await check('1');
 await check('2');
 checks['고르면 고치기 칸이 뜨고 올리기는 감춤'] = (await page.isVisible('#reviseBar')) && !(await page.isVisible('#bulkSubmitBtn'));
-checks['쓸 건수를 미리 보여 줌'] = (await page.textContent('#reviseUsage')) === '누르면 2건이 사용돼요 · 남은 10건';
+checks['쓸 건수를 미리 보여 줌'] = (await page.textContent('#reviseUsage')) === '누르면 2건이 사용돼요 · 남은 11건';
 checks['등록한 답글은 못 고름'] = await page.isDisabled('.review-card[data-id="5"] .card-check');
 await page.fill('.reply-input[data-id="1"]', '제가 손본 글');
 await page.fill('.reply-input[data-id="3"]', '다른 답글 고치는 중');
@@ -93,6 +98,15 @@ await page.keyboard.press('Enter');
 await page.waitForFunction(() => document.querySelector('.reply-input[data-id="4"]').value.startsWith('[조금'));
 await idle();
 checks['적은 말이 최근 버튼으로 남음'] = (await page.locator('.chip.recent').allTextContents()).join() === '조금 더 담백하게';
+
+// 서버가 새로 켜지는 중이면 기다렸다 저절로 다시 보낸다
+gatewayErrors = 1;
+const beforeRestart = used;
+await page.click('.review-card[data-id="4"] .revise-btn');
+await page.click('.chip >> text=더 짧게');
+await page.waitForFunction(() => reviseRun);
+await idle();
+checks['서버가 켜지는 중이면 저절로 다시 시도'] = (await reply('4')).startsWith('[더 짧게]') && used === beforeRestart + 1;
 
 // 못 따른 부탁은 그 답글 아래에 이유가 보인다
 const note = page.locator('.review-card[data-id="4"] .revise-note');
@@ -136,7 +150,7 @@ await idle();
 checks['멈추면 남은 것은 안 함'] = calls.length - beforeStop === 3 && (await page.textContent('#banner')).includes('멈췄어요');
 
 // 남은 횟수보다 많이 고름
-used = 11;
+used = 12;
 await page.evaluate(() => loadReplyUsageCache());
 await page.click('#reviseClear');
 await page.click('#reviseAll');
