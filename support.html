@@ -18,18 +18,35 @@
     .card { background: var(--ss-surface); border: 1px solid var(--ss-line); border-radius: 16px; padding: 20px; }
     label { display: block; font-weight: 700; margin-bottom: 8px; }
     textarea { display: block; width: 100%; min-height: 130px; padding: 14px; border: 1px solid var(--ss-line-strong); border-radius: 12px; font: inherit; resize: vertical; }
-    .send { width: 100%; margin-top: 12px; padding: 14px; border: 0; border-radius: 12px; background: var(--ss-green); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .send { flex: 1; padding: 14px; border: 0; border-radius: 12px; background: var(--ss-green); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
     .send:disabled { background: var(--ss-line); color: var(--ss-muted); cursor: default; }
+    .row { display: flex; gap: 8px; margin-top: 10px; }
+    .attach { padding: 14px 18px; border: 1px solid var(--ss-line-strong); border-radius: 12px; background: #fff; color: var(--ss-ink); font: inherit; font-weight: 700; cursor: pointer; }
+    .attach:disabled { opacity: 0.5; cursor: default; }
+    .hint { margin: 8px 0 0; font-size: 13px; color: var(--ss-muted); }
+    .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .thumbs:not(:empty) { margin-top: 10px; }
+    .thumb { position: relative; }
+    .thumb img { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--ss-line); }
+    .thumb button { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--ss-ink); color: #fff; font-size: 15px; line-height: 1; cursor: pointer; }
     .note { margin: 10px 0 0; font-size: 14px; color: var(--ss-green-strong); }
     .note.err { color: var(--ss-danger); }
     h2 { margin: 36px 0 12px; font-size: 18px; }
-    .post { margin-bottom: 12px; }
-    .post-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ss-muted); }
-    .state { padding: 2px 10px; border-radius: 999px; background: var(--ss-fill); font-weight: 700; }
+    .post { margin-bottom: 16px; }
+    .post-top { display: flex; justify-content: flex-end; }
+    .state { padding: 2px 10px; border-radius: 999px; background: var(--ss-fill); color: var(--ss-muted); font-size: 13px; font-weight: 700; }
     .state.done { background: var(--ss-green-soft); color: var(--ss-green-strong); }
-    .text { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .reply { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--ss-green-soft); }
-    .reply-top { font-size: 13px; font-weight: 700; color: var(--ss-green-strong); }
+    .msg { width: fit-content; max-width: 85%; margin-top: 12px; }
+    .msg.me { margin-left: auto; }
+    .msg-meta { margin-bottom: 4px; font-size: 12px; color: var(--ss-muted); }
+    .msg.me .msg-meta { text-align: right; }
+    .bubble { padding: 10px 14px; border-radius: 14px; background: var(--ss-fill); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .msg.me .bubble { background: var(--ss-green-soft); }
+    .photo { display: block; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--ss-muted); font: inherit; font-size: 13px; cursor: zoom-in; }
+    .photo img { display: block; max-width: 100%; max-height: 240px; border-radius: 12px; border: 1px solid var(--ss-line); }
+    .more { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ss-line); }
+    .more textarea { min-height: 64px; }
+    .more .send, .more .attach { padding: 11px 16px; font-size: 14px; }
     .empty { color: var(--ss-muted); text-align: center; padding: 28px 20px; }
   </style>
 </head>
@@ -42,12 +59,7 @@
     <div class="card empty" id="loginCard" hidden>옆 창의 「계정」에서 로그인한 뒤 이 페이지를 새로고침해 주세요.</div>
 
     <div id="board" hidden>
-      <form class="card" id="form">
-        <label for="text">문의 내용</label>
-        <textarea id="text" maxlength="2000" placeholder="예: 리뷰 가져오기를 눌렀는데 아무것도 안 나와요"></textarea>
-        <button class="send" id="send" type="submit" disabled>문의 남기기</button>
-        <p class="note" id="note" role="status" hidden></p>
-      </form>
+      <div class="card" id="newPost"></div>
       <h2>내 문의</h2>
       <div id="list"></div>
     </div>
