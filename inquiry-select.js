@@ -50,7 +50,7 @@ let parseMeta = {};
 let filterText = '';
 let isGenerating = false;
 let generateStarting = false;
-let lastOwnDraftStamp = 0;
+const ownDraftStamps = new Set();
 let draftReloadPending = false;
 let lastHandledFinishedAt = null;
 let draftItems = [];
@@ -759,8 +759,11 @@ async function saveDraft(showMessage = false) {
 }
 
 function stampDraft() {
-  lastOwnDraftStamp = Date.now();
-  return lastOwnDraftStamp;
+  // 여러 건을 함께 고치면 저장이 겹치므로 내가 쓴 시각을 모두 기억한다 (마지막 것만 보면 앞의 저장을 남의 것으로 착각한다)
+  const stamp = Date.now();
+  ownDraftStamps.add(stamp);
+  if (ownDraftStamps.size > 50) ownDraftStamps.delete(ownDraftStamps.values().next().value);
+  return stamp;
 }
 
 function isEditingReply() {
@@ -1135,8 +1138,9 @@ function onStorageChanged(changes, area) {
   if (area !== 'local') return;
   if (changes[PARSE_CACHE_KEY]) loadData();
   const draftChange = changes[DRAFT_KEY];
-  const ownDraftWrite = draftChange && draftChange.newValue?.updatedAt === lastOwnDraftStamp;
-  if ((draftChange && !ownDraftWrite) || changes[APPLY_KEY]) {
+  const ownDraftWrite = draftChange && ownDraftStamps.has(draftChange.newValue?.updatedAt);
+  // 내가 저장한 것이면 화면이 이미 최신이다. 다시 읽으면 그새 고친 글이 옛 글로 돌아간다
+  if (!ownDraftWrite && (draftChange || changes[APPLY_KEY])) {
     if (isEditingReply()) draftReloadPending = true;
     else loadDraftAndRender();
   }
