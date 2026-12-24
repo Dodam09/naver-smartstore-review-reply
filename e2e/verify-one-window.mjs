@@ -20,7 +20,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-one-window-'));
 const context = await chromium.launchPersistentContext(profile, {
   channel: 'chromium',
   headless: true,
-  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP *.up.railway.app ~NOTFOUND'],
 });
 
 const fake = (route) =>

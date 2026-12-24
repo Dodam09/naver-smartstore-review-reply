@@ -11,7 +11,7 @@ const context = await chromium.launchPersistentContext(profile, {
   channel: 'chromium',
   headless: true,
   viewport: { width: 1180, height: 800 },
-  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
 const usage = { replyUsed: 2, replyLimit: 10, replyRemaining: 8, trial: true };
 const sent = [];

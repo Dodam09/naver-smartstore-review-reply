@@ -11,7 +11,7 @@ const context = await chromium.launchPersistentContext(profile, {
   channel: 'chromium',
   headless: true,
   viewport: { width: 1280, height: 860 },
-  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
 const sent = [];
 await context.route(/^https?:\/\/(naver-smartstore-review-reply-production\.up\.railway\.app|127\.0\.0\.1|localhost)(:\d+)?\//, (route) => {

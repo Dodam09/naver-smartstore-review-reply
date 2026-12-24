@@ -33,7 +33,7 @@ async function launch() {
     channel: 'chromium',
     headless: true,
     viewport: { width: 400, height: 860 },
-    args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+    args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND'],
   });
   // 서버(운영·로컬)에는 아무 요청도 보내지 않는다 — 가짜 로그인 정보가 운영 서버로 가지 않게
   await context.route(/^https?:\/\/(naver-smartstore-review-reply-production\.up\.railway\.app|127\.0\.0\.1|localhost)(:\d+)?\//, (route) =>

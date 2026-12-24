@@ -48,7 +48,7 @@ const context = await chromium.launchPersistentContext(profile, {
   channel: 'chromium',
   headless: true,
   viewport: { width: 1400, height: 900 },
-  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP *.up.railway.app ~NOTFOUND'],
 });
 
 const result = { iframe: !!process.env.SS_IFRAME };

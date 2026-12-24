@@ -25,7 +25,7 @@ const context = await chromium.launchPersistentContext(path.join(tmp, 'profile')
   channel: 'chromium',
   headless: true,
   viewport: { width: 900, height: 900 },
-  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP *.up.railway.app ~NOTFOUND'],
 });
 context.setDefaultTimeout(6000);
 let offline = false;

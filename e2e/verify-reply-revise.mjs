@@ -10,7 +10,7 @@ const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(
   channel: 'chromium',
   headless: true,
   viewport: { width: 1180, height: 860 },
-  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+  args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
 const limit = 13;
 let used = 2;

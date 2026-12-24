@@ -25,7 +25,7 @@ async function runCase(name, health) {
     channel: 'chromium',
     headless: true,
     viewport: { width: 400, height: 860 },
-    args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`],
+    args: [`--disable-extensions-except=${EXT_ROOT}`, `--load-extension=${EXT_ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND'],
   });
   try {
     await context.route(/^https?:\/\//, (route) => {
