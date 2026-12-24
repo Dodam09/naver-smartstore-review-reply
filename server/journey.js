@@ -117,7 +117,7 @@ function bump(map, key, extra) {
 
 /**
  * @param {{ days?: number|null, now?: number }} options
- *   days: 처음 본 날이 최근 N일 안인 사람만 (null/0 = 전체)
+ *   days: 처음 본 날이 최근 N일(한국 날짜, 오늘 포함) 안인 사람만 (null/0 = 전체)
  */
 export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
   const db = getDb();
@@ -267,7 +267,8 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
     p.timeline.push({ event: 'paid', label: EVENT_LABEL.paid, at: o.first_at, ms, detail: `${p.paidTotal.toLocaleString()}원` });
   }
 
-  const sinceMs = days ? now - days * 86400000 : -Infinity;
+  // 한국 날짜로 센다: 1일 = 오늘 0시부터, 7일 = 오늘을 넣어 7일
+  const sinceMs = days ? Date.parse(`${kstDay(now - (days - 1) * 86400000)}T00:00:00+09:00`) : -Infinity;
   const list = [...people.values()].filter((p) => p.stageIdx >= 0 && p.firstMs >= sinceMs);
 
   // 퍼널: 그 단계까지 온 사람(누적)
