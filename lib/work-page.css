@@ -849,7 +849,7 @@ body.ss-work .feedback-card [hidden] { display: none; }
 @media (min-width: 1040px) {
   body.ss-work .panel.active.with-feedback { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
   body.ss-work .with-feedback > #reviewList { grid-column: 1; grid-row: 1; min-width: 0; }
-  body.ss-work .feedback-card { grid-column: 2; grid-row: 1; position: sticky; top: 0; }
+  body.ss-work .feedback-card { grid-column: 2; grid-row: 1; position: sticky; top: 0; max-height: calc(100vh - 230px); overflow-y: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   body.ss-work .feedback-card { animation: none; }
@@ -863,6 +863,10 @@ body.ss-work .feedback-write { margin-top: 18px; }
 body.ss-work .feedback-label { display: block; font-size: 15px; font-weight: 700; }
 body.ss-work .feedback-desc { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ss-muted); }
 body.ss-work .feedback-card textarea { display: block; width: 100%; min-height: 96px; margin: 10px 0 0; padding: 12px; box-sizing: border-box; border: 1px solid var(--ss-line-strong); border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; }
+body.ss-work .feedback-attach { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; cursor: pointer; }
+body.ss-work .feedback-attach input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ss-green); }
+body.ss-work .feedback-attach b { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; }
+body.ss-work .feedback-attach small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--ss-muted); }
 body.ss-work .feedback-error { margin: 8px 0 0; font-size: 13px; color: var(--ss-danger); }
 body.ss-work .feedback-send { width: 100%; margin: 12px 0 0; padding: 12px; border: 0; border-radius: 10px; background: var(--ss-green); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
 body.ss-work .feedback-send:disabled { background: var(--ss-line); color: var(--ss-muted); cursor: default; }

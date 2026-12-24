@@ -1024,6 +1024,8 @@ app.post('/api/feedback', authenticate, (req, res) => {
       rating: req.body?.rating,
       text: req.body?.text,
       version: req.body?.version,
+      channel: req.body?.channel,
+      samples: req.body?.samples,
     });
     res.json({ ok: true });
   } catch (err) {
