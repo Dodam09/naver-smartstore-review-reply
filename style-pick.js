@@ -232,7 +232,7 @@ async function onAnalyzeSelected() {
   const settings = (await storageGet([CONFIG.SETTINGS_KEY]))[CONFIG.SETTINGS_KEY] || {};
   const apiKey = settings.apiKey || '';
   if (!(await hasAiCredentialsAsync(apiKey))) {
-    setBanner('AI 연결이 필요해요.\n[계정]에서 로그인하거나 API 키를 확인해 주세요.', 'warn');
+    setBanner(LOGIN_NEEDED_MESSAGE, 'warn');
     return;
   }
 
@@ -339,7 +339,7 @@ async function onAutoCreate() {
   const settings = (await storageGet([CONFIG.SETTINGS_KEY]))[CONFIG.SETTINGS_KEY] || {};
   const apiKey = settings.apiKey || '';
   if (!(await hasAiCredentialsAsync(apiKey))) {
-    setBanner('AI 연결이 필요해요.\n[계정]에서 로그인하거나 API 키를 확인해 주세요.', 'warn');
+    setBanner(LOGIN_NEEDED_MESSAGE, 'warn');
     return;
   }
 

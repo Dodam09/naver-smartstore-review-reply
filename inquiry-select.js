@@ -644,7 +644,7 @@ async function onRegenerateDraftItem(id, buttonEl) {
   const settings = settingsData[SETTINGS_KEY] || {};
   const apiKey = settings.apiKey || '';
   if (!(await hasAiCredentialsAsync(apiKey))) {
-    showBanner('AI 연결이 필요해요. [계정]에서 로그인하거나 API 키를 넣어 주세요.', 'warn');
+    showBanner(LOGIN_NEEDED_MESSAGE, 'warn');
     return;
   }
   if (!isInquiryStyleConfigured(settings)) {
@@ -927,7 +927,7 @@ async function startGenerate() {
   const apiKey = settings.apiKey || '';
 
   if (!(await hasAiCredentialsAsync(apiKey))) {
-    showProgress('AI 연결이 필요해요. [계정]에서 로그인하거나 API 키를 넣어 주세요.', true);
+    showProgress(LOGIN_NEEDED_MESSAGE, true);
     return;
   }
 

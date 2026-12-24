@@ -792,7 +792,7 @@ async function onInquiryTestGenerate() {
   const settings = settingsData[CONFIG.SETTINGS_KEY] || {};
   const apiKey = settings.apiKey || '';
   if (!(await hasAiCredentialsAsync(apiKey))) {
-    setInquiryTestFeedback('error', 'AI 연결이 필요해요', '[계정]에서 로그인해 주세요.');
+    setInquiryTestFeedback('error', '로그인이 필요해요', '[계정]에서 로그인해 주세요.');
     return;
   }
 
