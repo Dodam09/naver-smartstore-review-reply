@@ -1205,12 +1205,24 @@
       bad: '<span class="badge red">별로예요</span>',
     };
 
+    function feedbackSamples(samples) {
+      if (!samples?.length) return '';
+      const text = (v) => `<div style="margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(v)}</div>`;
+      return `<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">함께 보낸 답글 ${samples.length}건 보기</summary>
+        ${samples.map((s) => `<div style="margin-top:10px;padding:12px 14px;background:var(--bg,#f5f6f8);border-radius:10px">
+          <div class="muted">${s.rating ? `별점 ${s.rating}점 · ` : ''}${escapeHtml(s.product || '상품명 없음')}</div>
+          <div style="margin-top:8px"><b>${s.channel === 'inquiry' ? '문의' : '리뷰'}</b>${text(s.source || '(내용 없음)')}</div>
+          <div style="margin-top:8px"><b>답글</b>${text(s.reply)}</div>
+        </div>`).join('')}</details>`;
+    }
+
     async function loadFeedback() {
       const { items = [] } = await adminApi('/api/admin/feedback');
       $('feedbackBody').innerHTML = items.length ? items.map((f, i) => `
         <div style="${i ? 'margin-top:14px;padding-top:14px;border-top:1px solid var(--line);' : ''}">
           <div>${RATING_BADGE[f.rating] || ''} <b>${escapeHtml(f.displayName || f.email || `#${f.userId}`)}</b>${f.isOwner ? ' <span class="muted">(내 계정)</span>' : ''}</div>
           ${f.texts.map((t) => `<div style="margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(t)}</div>`).join('') || '<div class="muted" style="margin-top:6px">자세한 의견 없음</div>'}
+          ${feedbackSamples(f.samples)}
           <div class="user-meta">${escapeHtml(f.email || '')} · v${escapeHtml(f.version || '-')} · ${escapeHtml(formatKst(f.at))}</div>
         </div>`).join('') : '<div class="empty">아직 들어온 의견이 없습니다.</div>';
     }

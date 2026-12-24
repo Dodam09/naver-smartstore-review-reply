@@ -9,6 +9,8 @@ import { dataDir } from './owner-filter.js';
 
 export const FEEDBACK_RATINGS = ['good', 'soso', 'bad'];
 const MAX_TEXT = 1000;
+/** 본인이 「함께 보내기」를 골랐을 때만 오는 리뷰 · 답글 수 */
+const MAX_SAMPLES = 5;
 /** 한 계정이 남길 수 있는 줄 수 (장난 · 반복 전송 막기) */
 const MAX_LINES_PER_USER = 20;
 
@@ -33,7 +35,21 @@ function readLines() {
   return rows;
 }
 
-export function saveFeedback({ userId, rating, text = '', version = '', now = new Date() }) {
+function cleanSamples(samples) {
+  if (!Array.isArray(samples)) return [];
+  const clean = (value, max) => String(value || '').trim().slice(0, max);
+  return samples
+    .slice(0, MAX_SAMPLES)
+    .map((s) => ({
+      product: clean(s?.product, 200),
+      rating: Number(s?.rating) >= 1 && Number(s?.rating) <= 5 ? Math.round(Number(s.rating)) : null,
+      source: clean(s?.source, 1000),
+      reply: clean(s?.reply, 1000),
+    }))
+    .filter((s) => s.reply);
+}
+
+export function saveFeedback({ userId, rating, text = '', version = '', channel = '', samples = [], now = new Date() }) {
   const uid = Number(userId);
   if (!uid) throw new Error('로그인이 필요합니다.');
   if (!FEEDBACK_RATINGS.includes(rating)) throw new Error('평가 값이 올바르지 않습니다.');
@@ -47,6 +63,11 @@ export function saveFeedback({ userId, rating, text = '', version = '', now = ne
     version: String(version || '').slice(0, 32),
     at: now.toISOString(),
   };
+  const attached = cleanSamples(samples);
+  if (attached.length) {
+    row.channel = channel === 'inquiry' ? 'inquiry' : 'review';
+    row.samples = attached;
+  }
   fs.mkdirSync(dataDir(), { recursive: true });
   fs.appendFileSync(filePath(), `${JSON.stringify(row)}\n`);
   return row;
@@ -56,11 +77,12 @@ export function saveFeedback({ userId, rating, text = '', version = '', now = ne
 export function listFeedback() {
   const byUser = new Map();
   for (const r of readLines()) {
-    const cur = byUser.get(r.userId) || { userId: r.userId, texts: [] };
+    const cur = byUser.get(r.userId) || { userId: r.userId, texts: [], samples: [] };
     cur.rating = r.rating;
     cur.version = r.version;
     cur.at = r.at;
     if (r.text && !cur.texts.includes(r.text)) cur.texts.push(r.text);
+    for (const s of r.samples || []) cur.samples.push({ ...s, channel: r.channel });
     byUser.set(r.userId, cur);
   }
   return [...byUser.values()].sort((a, b) => String(b.at).localeCompare(String(a.at)));

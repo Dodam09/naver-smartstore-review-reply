@@ -42,7 +42,7 @@ await seed.goto(`chrome-extension://${id}/popup.html`);
 const set = (data) => seed.evaluate((d) => chrome.storage.local.set(d), data);
 const resetAsk = () => seed.evaluate(() => chrome.storage.local.remove('feedbackAskDone'));
 await set({ smartstoreAuthSession: { token: 'fake', user: { id: 1, email: 't@test.kr' }, usage, subscription: { active: false }, savedAt: Date.now() } });
-const row = { id: '1001', product: '테스트 상품', reviewContent: '좋아요', rating: 5, inquiryContent: '배송 언제 와요?', reply: '감사합니다.' };
+const row = { id: '1001', product: '테스트 상품', writer: 'abc***', reviewContent: '좋아요 010-1234-5678', rating: 5, inquiryContent: '배송 언제 와요?', reply: '감사합니다.' };
 
 for (const [name, file, draftKey, progressKey] of [
   ['review', 'select.html', 'smartstoreReviewDraft', 'smartstoreReviewJobProgress'],
@@ -62,7 +62,7 @@ for (const [name, file, draftKey, progressKey] of [
   await open();
   checks[`${name}: 답글 없으면 안 뜸`] = !(await card.isVisible());
   // 생성이 끝난 순간: 화면이 스스로 「확인하고 올리기」로 넘어가고 카드가 같이 뜬다
-  const items = ['1001', '1002', '1003', '1004', '1005'].map((n) => ({ ...row, id: n }));
+  const items = ['1001', '1002', '1003', '1004', '1005', '1006'].map((n) => ({ ...row, id: n }));
   await set({ [draftKey]: { items, updatedAt: Date.now() }, [progressKey]: { status: 'done', success: 5, failed: 0, current: 5, total: 5, finishedAt: Date.now() } });
   await card.waitFor({ state: 'visible' });
   await page.waitForTimeout(500);
@@ -79,9 +79,21 @@ for (const [name, file, draftKey, progressKey] of [
   await page.click('[data-rating="soso"]');
   checks[`${name}: 바로 적게 커서가 감`] = await page.evaluate(() => document.activeElement?.id === 'feedbackText');
   checks[`${name}: 안 적으면 못 보냄`] = await page.isDisabled('.feedback-send');
+  const last = () => sent[sent.length - 1];
+  checks[`${name}: 처음엔 체크 안 됨`] = !(await page.isChecked('#feedbackAttach')) && !('samples' in last());
+  await page.check('#feedbackAttach');
+  checks[`${name}: 체크만 해도 보낼 수 있음`] = await page.isEnabled('.feedback-send');
+  await page.uncheck('#feedbackAttach');
+  checks[`${name}: 풀면 다시 못 보냄`] = await page.isDisabled('.feedback-send');
+  await page.check('#feedbackAttach');
   await page.fill('#feedbackText', '말투가 딱딱해요');
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${out}-${name}-2.png` });
+  await page.setViewportSize({ width: 1180, height: 620 });
+  await page.locator('.feedback-send').scrollIntoViewIfNeeded();
+  checks[`${name}: 낮은 화면에서도 「보내기」가 눌림`] = await page.evaluate(() => { const r = document.querySelector('.feedback-send').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.className === 'feedback-send'; });
+  await page.screenshot({ path: `${out}-${name}-low.png` });
+  await page.setViewportSize({ width: 1180, height: 800 });
   failNext = true;
   await page.click('.feedback-send');
   await page.waitForSelector('.feedback-error:not([hidden])');
@@ -94,9 +106,13 @@ for (const [name, file, draftKey, progressKey] of [
   await page.setViewportSize({ width: 1180, height: 800 });
   await page.click('[data-rating="good"]');
   await page.fill('#feedbackText', '편해요');
+  if (name === 'review') await page.check('#feedbackAttach');
   await page.click('.feedback-send');
   await page.waitForSelector('[data-step="thanks"]:not([hidden])');
   await card.waitFor({ state: 'hidden' });
+  checks[`${name}: 고른 대로만 보냄`] = name === 'review'
+    ? last().samples?.length === 5 && last().channel === 'review' && last().samples[0].source === '좋아요 (전화번호)' && !JSON.stringify(last()).includes('abc***')
+    : !('samples' in last());
   [, l] = await boxes();
   checks[`${name}: 고맙습니다 뒤 사라지고 답글이 넓어짐`] = l.width > 1000;
   await open();

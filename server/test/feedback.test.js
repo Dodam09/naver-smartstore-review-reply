@@ -39,6 +39,20 @@ test('rating then detail text from one account is merged into one item', () => {
   assert.throws(() => saveFeedback({ userId: a, rating: 'bad' }), /너무 많이/);
 });
 
+test('replies are kept only when sent along, trimmed to five', () => {
+  const c = addUser('c@test.kr');
+  saveFeedback({ userId: c, rating: 'soso' });
+  assert.deepEqual(listFeedback().find((f) => f.userId === c).samples, []);
+  const samples = [{ reply: '  ' }, ...Array.from({ length: 7 }, (_, i) => ({ product: '수건', rating: 9, source: 'x'.repeat(2000), reply: `답글 ${i}`, writer: 'abc' }))];
+  saveFeedback({ userId: c, rating: 'soso', channel: 'review', samples });
+  const saved = adminListFeedback().find((f) => f.email === 'c@test.kr').samples;
+  assert.equal(saved.length, 4);
+  assert.deepEqual(Object.keys(saved[0]).sort(), ['channel', 'product', 'rating', 'reply', 'source']);
+  assert.equal(saved[0].rating, null);
+  assert.equal(saved[0].source.length, 1000);
+  assert.doesNotThrow(() => saveFeedback({ userId: c, rating: 'soso', samples: 'broken' }));
+});
+
 test('feedback endpoints need login / admin key', async () => {
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -49,7 +63,7 @@ test('feedback endpoints need login / admin key', async () => {
     assert.equal((await fetch(`${base}/api/admin/feedback`)).status, 403);
     const ok = await fetch(`${base}/api/admin/feedback`, { headers: { 'X-Admin-Secret': 'test-admin-secret' } });
     assert.equal(ok.status, 200);
-    assert.equal((await ok.json()).items.length, 2);
+    assert.equal((await ok.json()).items.length, 3);
   } finally {
     server.close();
   }
