@@ -44,7 +44,7 @@ await popup.waitForTimeout(1500);
 const cases = [
   ['리뷰 말투 고르기', 'style-pick.html', () => popup.evaluate(() => openStylePickPage())],
   ['문의 말투 고르기', 'inquiry-style-pick.html', () => popup.evaluate(() => openInquiryStylePickPage())],
-  ['리뷰 관리 페이지 열기', 'sell.smartstore.naver.com/#/review', () => popup.evaluate(() => openSellerCenter('review'))],
+  ['리뷰 관리 페이지 열기', '/review/search', () => popup.evaluate(() => openSellerCenter('review'))],
   ['상품문의 페이지 열기', 'sell.smartstore.naver.com/#/comment', () => popup.evaluate(() => openSellerCenter('inquiry'))],
   ['지침 관리', 'guideline-editor.html', () =>
     popup.evaluate(() => {
