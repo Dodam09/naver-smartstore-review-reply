@@ -81,7 +81,7 @@
     .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
 
     .seg { display: inline-flex; background: #eef0f3; border-radius: 9px; padding: 2px; }
-    .seg button {
+    .seg button { white-space: nowrap;
       border: 0; background: none; padding: 5px 10px; border-radius: 7px;
       font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
     }
@@ -112,7 +112,7 @@
     .mt-top.active { display: inline-flex; background: #fef2f2; color: #b91c1c; }
     .mt-top.scheduled { display: inline-flex; background: #fff7ed; color: #b45309; }
     .mt-top::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-    .page-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 0 18px; }
+    .page-title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 0 18px; }
     .page-title h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
     .page-title p { margin: 4px 0 0; color: var(--muted); }
 
@@ -363,6 +363,7 @@
             <p>설치부터 결제까지, 사람마다 어디까지 왔고 어디서 멈췄는지 봅니다.</p>
           </div>
           <div class="seg" id="daysSeg">
+            <button type="button" data-days="1">오늘</button>
             <button type="button" data-days="7">7일</button>
             <button type="button" data-days="30" class="active">30일</button>
             <button type="button" data-days="90">90일</button>
@@ -528,6 +529,7 @@
             <p id="aiCostNote">Gemini 호출마다 토큰과 비용을 기록합니다. 한국 시간 기준입니다.</p>
           </div>
           <div class="seg" id="aiCostDaysSeg">
+            <button type="button" data-days="1">오늘</button>
             <button type="button" data-days="7">7일</button>
             <button type="button" data-days="30" class="active">30일</button>
             <button type="button" data-days="90">90일</button>
@@ -565,6 +567,7 @@
           <div><h2 id="usageTitle"></h2><div class="muted" id="usageEmail"></div></div>
           <div style="display:flex;gap:8px;align-items:center;">
             <div class="seg" id="usageDaysSeg">
+              <button type="button" data-days="1">오늘</button>
               <button type="button" data-days="7">7일</button>
               <button type="button" data-days="30">30일</button>
               <button type="button" data-days="90">90일</button>
@@ -737,6 +740,10 @@
 
     /* ───────── 사용자 여정 ───────── */
 
+    function daysLabel(days, all) {
+      return !days ? all : days === 1 ? '오늘 0시부터' : `최근 ${days}일`;
+    }
+
     function renderKpis() {
       const f = journey.funnel;
       const total = journey.total || 0;
@@ -744,7 +751,7 @@
       const card = (label, value, sub) =>
         `<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value num">${value}</div><div class="kpi-sub">${sub}</div></div>`;
       const share = (n) => (total ? `처음 온 사람의 <b>${pct(n / total)}</b>` : '-');
-      const rangeLabel = journeyDays ? `최근 ${journeyDays}일` : '전체 기간';
+      const rangeLabel = daysLabel(journeyDays, '전체 기간');
       $('kpis').innerHTML = [
         card('새로 온 사람', total, rangeLabel),
         card('로그인까지', by.login.reached, share(by.login.reached)),
@@ -844,7 +851,7 @@
       }).join('');
       const first = days[0]?.day?.slice(5) || '';
       const last = days[days.length - 1]?.day?.slice(5) || '';
-      $('trendAxis').innerHTML = `<span>${first}</span><span>${last}</span>`;
+      $('trendAxis').innerHTML = `<span>${first}</span>${last === first ? '' : `<span>${last}</span>`}`;
     }
 
     function renderStageChips() {
@@ -1447,7 +1454,7 @@
       $('aiMonth').textContent = won(d.month.costKrw);
       $('aiMonthSub').textContent = sub(d.month);
       $('aiTotal').textContent = won(d.total.costKrw);
-      $('aiTotalSub').textContent = `${d.days ? `최근 ${d.days}일` : '전체'} · ${sub(d.total)}`;
+      $('aiTotalSub').textContent = `${daysLabel(d.days, '전체')} · ${sub(d.total)}`;
       const replies = (d.byFeature || []).filter((f) => f.feature === 'reply_review' || f.feature === 'reply_inquiry');
       const rCalls = replies.reduce((a, f) => a + f.calls, 0);
       const rKrw = replies.reduce((a, f) => a + f.costKrw, 0);
@@ -1462,7 +1469,7 @@
       $('aiTrend').innerHTML = days.length
         ? days.map((x) => `<div class="t-day" title="${x.day} · ${won(x.costKrw)} · ${x.calls}회"><div class="t-bar" style="height:${Math.max((x.costKrw / max) * 100, 3)}%;background:var(--green)"></div></div>`).join('')
         : '<div class="empty" style="width:100%">아직 기록이 없습니다.</div>';
-      $('aiTrendAxis').innerHTML = days.length ? `<span>${days[0].day.slice(5)}</span><span>${days[days.length - 1].day.slice(5)}</span>` : '';
+      $('aiTrendAxis').innerHTML = days.length ? `<span>${days[0].day.slice(5)}</span>${days.length > 1 ? `<span>${days[days.length - 1].day.slice(5)}</span>` : ''}` : '';
       $('aiTrendHint').textContent = days.length ? `가장 많은 날 ${won(max)}` : '';
 
       const totalKrw = d.total.costKrw || 0;

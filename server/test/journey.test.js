@@ -73,3 +73,14 @@ test('journey days filter keeps only recent first-seen people', () => {
   assert.equal(r.total, 3);
   assert.ok(!r.people.some((p) => p.key === 'i:aaaaaaaa-1'));
 });
+
+test('journey days=1 means today from Korean midnight', () => {
+  const add = getDb().prepare(`INSERT INTO analytics_installs (install_id, extension_version, first_seen_at, last_seen_at) VALUES (?, '1.6.9', ?, ?)`);
+  add.run('today-before', '2030-01-09 14:59:59', '2030-01-09 14:59:59'); // 한국 9일 23:59:59
+  add.run('today-after', '2030-01-09 15:00:00', '2030-01-09 15:00:00'); // 한국 10일 00:00:00
+  const now = Date.parse('2030-01-10T09:00:00+09:00');
+  const one = buildJourneyReport({ days: 1, now });
+  assert.deepEqual(one.people.map((p) => p.key), ['i:today-after']);
+  assert.deepEqual(one.daily, [{ day: '2030-01-10', newPeople: 1, loggedIn: 0, generated: 0 }]);
+  assert.equal(buildJourneyReport({ days: 2, now }).total, 2);
+});
