@@ -116,10 +116,11 @@ function bump(map, key, extra) {
 }
 
 /**
- * @param {{ days?: number|null, now?: number }} options
+ * @param {{ days?: number|null, ago?: number, now?: number }} options
  *   days: 처음 본 날이 최근 N일(한국 날짜, 오늘 포함) 안인 사람만 (null/0 = 전체)
+ *   ago: 그 기간을 며칠 전에서 끝낼지 (days 1 · ago 1 = 어제 하루)
  */
-export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
+export function buildJourneyReport({ days = 30, ago = 0, now = Date.now() } = {}) {
   const db = getDb();
   const installsAll = db
     .prepare('SELECT install_id, user_id, extension_version, first_seen_at, last_seen_at FROM analytics_installs')
@@ -268,8 +269,10 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
   }
 
   // 한국 날짜로 센다: 1일 = 오늘 0시부터, 7일 = 오늘을 넣어 7일
-  const sinceMs = days ? Date.parse(`${kstDay(now - (days - 1) * 86400000)}T00:00:00+09:00`) : -Infinity;
-  const list = [...people.values()].filter((p) => p.stageIdx >= 0 && p.firstMs >= sinceMs);
+  const endMs = now - (days ? ago : 0) * 86400000;
+  const sinceMs = days ? Date.parse(`${kstDay(endMs - (days - 1) * 86400000)}T00:00:00+09:00`) : -Infinity;
+  const untilMs = days && ago ? Date.parse(`${kstDay(endMs)}T00:00:00+09:00`) + 86400000 : Infinity;
+  const list = [...people.values()].filter((p) => p.stageIdx >= 0 && p.firstMs >= sinceMs && p.firstMs < untilMs);
 
   // 퍼널: 그 단계까지 온 사람(누적)
   const reached = JOURNEY_STAGES.map(() => 0);
@@ -327,7 +330,8 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
   const trendDays = Math.min(days || 30, 60);
   const daily = new Map();
   for (let i = trendDays - 1; i >= 0; i -= 1) {
-    daily.set(kstDay(now - i * 86400000), { day: kstDay(now - i * 86400000), newPeople: 0, loggedIn: 0, generated: 0 });
+    const day = kstDay(endMs - i * 86400000);
+    daily.set(day, { day, newPeople: 0, loggedIn: 0, generated: 0 });
   }
   for (const p of list) {
     const d = daily.get(kstDay(p.firstMs));
@@ -376,6 +380,7 @@ export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
 
   return {
     days: days || null,
+    ago: days ? ago : 0,
     generatedAt: new Date(now).toISOString(),
     total,
     stages: JOURNEY_STAGES,
@@ -402,7 +407,7 @@ export function kstTodayRange(now = Date.now()) {
 }
 
 /**
- * 오늘(한국 시간) 설치한 사람 · 확장을 삭제한 사람
+ * 오늘(한국 시간) 설치한 사람 · 확장을 삭제한 사람 (now에 지난 시각을 주면 그날)
  * - 설치: 'install' 이벤트, 또는 오늘 처음 본 설치 ID(옛 버전은 install 이벤트가 없음)
  * - 삭제: 'uninstall' 이벤트 (크롬이 삭제할 때 여는 주소로 기록)
  */

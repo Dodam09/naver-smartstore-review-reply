@@ -40,9 +40,10 @@ export function recordLandingEvent(event, { now = Date.now() } = {}) {
   fs.renameSync(tmp, filePath());
 }
 
-/** @param {{ days?: number|null, now?: number }} options days: 최근 N일 (null/0 = 전체) */
-export function getLandingReport({ days = 30, now = Date.now() } = {}) {
-  const since = days ? kstDay(now - (days - 1) * DAY_MS) : '';
+/** @param {{ days?: number|null, ago?: number, now?: number }} options days: 최근 N일 (null/0 = 전체), ago: 며칠 전에서 끝낼지 */
+export function getLandingReport({ days = 30, ago = 0, now = Date.now() } = {}) {
+  const since = days ? kstDay(now - (ago + days - 1) * DAY_MS) : '';
+  const until = days ? kstDay(now - ago * DAY_MS) : '9999';
   const totals = Object.fromEntries(LANDING_EVENTS.map((e) => [e, 0]));
   let all = {};
   try {
@@ -52,7 +53,7 @@ export function getLandingReport({ days = 30, now = Date.now() } = {}) {
     console.warn('landing stats read failed:', err.message || err);
   }
   for (const [day, counts] of Object.entries(all)) {
-    if (day < since) continue;
+    if (day < since || day > until) continue;
     for (const e of LANDING_EVENTS) totals[e] += Number(counts?.[e]) || 0;
   }
   return totals;

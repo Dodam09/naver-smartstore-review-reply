@@ -23,6 +23,8 @@ test('landing counts are kept per Korean day and filtered by period', () => {
   assert.equal(getLandingReport({ days: 30, now }).view, 2);
   assert.equal(getLandingReport({ days: 30, now }).video_play, 1);
   assert.equal(getLandingReport({ days: 0, now }).view, 3);
+  assert.equal(getLandingReport({ days: 1, ago: 40, now }).view, 1);
+  assert.equal(getLandingReport({ days: 1, ago: 1, now }).view, 0);
   assert.throws(() => recordLandingEvent('install', { now }));
 });
 

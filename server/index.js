@@ -1097,10 +1097,16 @@ app.get('/api/analytics/uninstall', (req, res) => {
     );
 });
 
+/** 관리자 기간 필터: 며칠 전에서 끝나는 기간인지 (0 = 오늘까지) */
+function adminAgo(req) {
+  const n = Math.floor(Number(req.query?.ago));
+  return n > 0 ? Math.min(3650, n) : 0;
+}
+
 app.get('/api/admin/ai-cost', requireAdmin, (req, res) => {
   try {
     const days = req.query.days === undefined ? 30 : Number(req.query.days);
-    res.json({ ok: true, ...getAiCostReport({ days: Number.isFinite(days) ? days : 30 }) });
+    res.json({ ok: true, ...getAiCostReport({ days: Number.isFinite(days) ? days : 30, ago: adminAgo(req) }) });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }
@@ -1109,7 +1115,7 @@ app.get('/api/admin/ai-cost', requireAdmin, (req, res) => {
 app.get('/api/admin/ai-cost/users/:id', requireAdmin, (req, res) => {
   try {
     const days = req.query.days === undefined ? 30 : Number(req.query.days);
-    const report = getUserAiUsage({ userId: req.params.id, days: Number.isFinite(days) ? days : 30, before: req.query.before });
+    const report = getUserAiUsage({ userId: req.params.id, days: Number.isFinite(days) ? days : 30, ago: adminAgo(req), before: req.query.before });
     if (!report) {
       res.status(404).json({ ok: false, error: '계정을 찾을 수 없습니다.' });
       return;
@@ -1134,9 +1140,9 @@ app.post('/api/admin/maintenance', requireAdmin, (req, res) => {
   }
 });
 
-app.get('/api/admin/today', requireAdmin, (_req, res) => {
+app.get('/api/admin/today', requireAdmin, (req, res) => {
   try {
-    res.json({ ok: true, ...buildTodayInstalls(), owners: ownerCounts() });
+    res.json({ ok: true, ...buildTodayInstalls({ now: Date.now() - adminAgo(req) * 86400000 }), owners: ownerCounts() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }
@@ -1209,7 +1215,8 @@ app.get('/api/admin/journey', requireAdmin, (req, res) => {
   try {
     const raw = Number(req.query?.days);
     const days = Number.isFinite(raw) && raw > 0 ? Math.min(3650, Math.floor(raw)) : raw === 0 ? 0 : 30;
-    res.json({ ok: true, ...buildJourneyReport({ days }), landing: getLandingReport({ days }) });
+    const ago = adminAgo(req);
+    res.json({ ok: true, ...buildJourneyReport({ days, ago }), landing: getLandingReport({ days, ago }) });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }

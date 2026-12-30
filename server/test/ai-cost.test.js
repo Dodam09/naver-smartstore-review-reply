@@ -23,6 +23,7 @@ const { setGeminiFetchForTests } = await import('../gemini.js');
 const { app } = await import('../index.js');
 const { loginUser, registerUser } = await import('../auth.js');
 const { computeCostUsd, priceFor } = await import('../ai-cost.js');
+const { getDb } = await import('../db.js');
 
 let server;
 let baseUrl;
@@ -140,6 +141,18 @@ test('답글을 만들면 사용자·기능·모델별로 비용이 쌓인다', 
 
   assert.equal(d.daily.length, 1);
   assert.equal(d.daily[0].calls, 2);
+});
+
+test('하루씩 보기: 어제만 · 오늘만 나뉜다', async () => {
+  const calls = async (q) => (await request(`/api/admin/ai-cost?${q}`, { headers: admin })).data.total.calls;
+  const [today, yesterday] = [await calls('days=1&ago=0'), await calls('days=1&ago=1')];
+  const { lastInsertRowid } = getDb()
+    .prepare(`INSERT INTO ai_usage_log (created_at, user_id, feature, model) VALUES (datetime('now', '-1 days'), 1, 'reply_review', 'gemini-3.8-flash')`)
+    .run();
+  assert.equal(await calls('days=1&ago=1'), yesterday + 1);
+  assert.equal(await calls('days=1&ago=0'), today);
+  assert.equal(await calls('days=1&ago=2'), 0);
+  getDb().prepare('DELETE FROM ai_usage_log WHERE id = ?').run(lastInsertRowid);
 });
 
 test('사용량 정보가 없는 응답은 기록하지 않는다', async () => {
