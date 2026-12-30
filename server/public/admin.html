@@ -87,6 +87,10 @@
     }
     .seg button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
 
+    .periods { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; max-width: 100%; }
+    .usage-dialog .usage-head > div { min-width: 0; max-width: 100%; }
+    .periods .seg { max-width: 100%; flex-wrap: wrap; }
+
     .page { max-width: 1240px; margin: 0 auto; padding: 24px; }
     .mt-grid { display: grid; gap: 18px; max-width: 560px; }
     .mt-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
@@ -362,30 +366,24 @@
             <h1>사용자 여정</h1>
             <p>설치부터 결제까지, 사람마다 어디까지 왔고 어디서 멈췄는지 봅니다.</p>
           </div>
-          <div class="seg" id="daysSeg">
-            <button type="button" data-days="1">오늘</button>
-            <button type="button" data-days="7">7일</button>
-            <button type="button" data-days="30" class="active">30일</button>
-            <button type="button" data-days="90">90일</button>
-            <button type="button" data-days="0">전체</button>
-          </div>
+          <div class="periods" id="daysSeg"></div>
         </div>
 
         <div class="card" id="todayCard" style="margin-bottom:16px;">
           <div class="card-head">
             <h2 id="todayTitle">오늘 설치 · 삭제</h2>
-            <span class="hint">한국 시간 오늘 0시부터 · 삭제는 이번 확장 업데이트가 깔린 사람부터 잡힙니다 · <span id="ownerNote"></span></span>
+            <span class="hint">한국 시간 0시 기준 · 삭제는 이번 확장 업데이트가 깔린 사람부터 잡힙니다 · <span id="ownerNote"></span></span>
           </div>
           <div style="text-align:right;margin-top:-4px;">
             <button id="resetAnalyticsBtn" class="btn sm danger" type="button">내 계정 등록 + 이력 백업 후 처음부터</button>
           </div>
           <div class="grid-2">
             <div>
-              <div class="kpi-label">오늘 설치 <b class="num" id="todayInstallN">-</b>명</div>
+              <div class="kpi-label"><span id="todayInstallLabel">오늘 설치</span> <b class="num" id="todayInstallN">-</b>명</div>
               <div class="table-wrap" id="todayInstalls"></div>
             </div>
             <div>
-              <div class="kpi-label">오늘 삭제 <b class="num" id="todayUninstallN">-</b>명</div>
+              <div class="kpi-label"><span id="todayUninstallLabel">오늘 삭제</span> <b class="num" id="todayUninstallN">-</b>명</div>
               <div class="table-wrap" id="todayUninstalls"></div>
             </div>
           </div>
@@ -528,13 +526,7 @@
             <h1>AI 비용</h1>
             <p id="aiCostNote">Gemini 호출마다 토큰과 비용을 기록합니다. 한국 시간 기준입니다.</p>
           </div>
-          <div class="seg" id="aiCostDaysSeg">
-            <button type="button" data-days="1">오늘</button>
-            <button type="button" data-days="7">7일</button>
-            <button type="button" data-days="30" class="active">30일</button>
-            <button type="button" data-days="90">90일</button>
-            <button type="button" data-days="0">전체</button>
-          </div>
+          <div class="periods" id="aiCostDaysSeg"></div>
         </div>
         <div class="stats">
           <div class="kpi"><div class="kpi-label">오늘</div><div class="kpi-value num" id="aiToday">0원</div><div class="kpi-sub" id="aiTodaySub"></div></div>
@@ -566,13 +558,7 @@
         <div class="usage-head">
           <div><h2 id="usageTitle"></h2><div class="muted" id="usageEmail"></div></div>
           <div style="display:flex;gap:8px;align-items:center;">
-            <div class="seg" id="usageDaysSeg">
-              <button type="button" data-days="1">오늘</button>
-              <button type="button" data-days="7">7일</button>
-              <button type="button" data-days="30">30일</button>
-              <button type="button" data-days="90">90일</button>
-              <button type="button" data-days="0">전체</button>
-            </div>
+            <div class="periods" id="usageDaysSeg"></div>
             <button type="button" class="btn sm" id="usageClose">닫기</button>
           </div>
         </div>
@@ -669,7 +655,8 @@
     let plans = [];
     let dashboardData = null;
     let journey = null;
-    let journeyDays = 30;
+    let journeyPeriod = { days: 30, ago: 0 };
+    let journeyRequest = 0;
     let activeFilter = 'all';
     let stageFilter = 'all';
     let reasonKind = 'login';
@@ -740,8 +727,39 @@
 
     /* ───────── 사용자 여정 ───────── */
 
-    function daysLabel(days, all) {
-      return !days ? all : days === 1 ? '오늘 0시부터' : `최근 ${days}일`;
+    // 기간 = { days, ago }: 최근 days일을 ago일 전에서 끝낸다 (1일 · 1 = 어제 하루)
+    const periodQuery = (p) => `days=${p.days}&ago=${p.ago}`;
+    const samePeriod = (a, b) => a.days === b.days && a.ago === b.ago;
+
+    /** 며칠 전 날짜를 '12/29(화)'로 (한국 시간) */
+    function dayText(ago) {
+      const d = new Date(Date.now() + 9 * 3600000 - ago * 86400000);
+      return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`;
+    }
+    const dayName = (ago) => ['오늘', '어제', '그제'][ago] || dayText(ago);
+
+    function daysLabel(p, all) {
+      if (!p.days) return all;
+      if (p.days > 1) return `최근 ${p.days}일`;
+      return p.ago ? `${dayName(p.ago)} 하루` : '오늘 0시부터';
+    }
+
+    /** 기간 단추: 최근 7일은 하루씩, 그 이상은 묶어서 */
+    function renderPeriods(id, current) {
+      const button = (days, ago, text) =>
+        `<button type="button" data-days="${days}" data-ago="${ago}" title="${days === 1 ? dayText(ago) : text}" class="${samePeriod({ days, ago }, current) ? 'active' : ''}">${text}</button>`;
+      $(id).innerHTML = `<div class="seg">${[0, 1, 2, 3, 4, 5, 6].map((n) => button(1, n, dayName(n))).join('')}</div>
+        <div class="seg">${button(7, 0, '7일')}${button(30, 0, '30일')}${button(90, 0, '90일')}${button(0, 0, '전체')}</div>`;
+    }
+
+    function onPeriod(id, pick) {
+      $(id).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-days]');
+        if (!b) return;
+        const period = { days: Number(b.dataset.days), ago: Number(b.dataset.ago) };
+        renderPeriods(id, period);
+        pick(period);
+      });
     }
 
     function renderKpis() {
@@ -751,7 +769,7 @@
       const card = (label, value, sub) =>
         `<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value num">${value}</div><div class="kpi-sub">${sub}</div></div>`;
       const share = (n) => (total ? `처음 온 사람의 <b>${pct(n / total)}</b>` : '-');
-      const rangeLabel = daysLabel(journeyDays, '전체 기간');
+      const rangeLabel = daysLabel(journeyPeriod, '전체 기간');
       $('kpis').innerHTML = [
         card('새로 온 사람', total, rangeLabel),
         card('로그인까지', by.login.reached, share(by.login.reached)),
@@ -971,12 +989,19 @@
     }
 
     async function loadToday() {
-      const t = await adminApi('/api/admin/today');
-      $('todayTitle').textContent = `오늘 설치 · 삭제 (${t.day})`;
+      // 하루를 골랐으면 그날, 여러 날이면 오늘
+      const ago = journeyPeriod.days === 1 ? journeyPeriod.ago : 0;
+      const request = journeyRequest;
+      const t = await adminApi(`/api/admin/today?ago=${ago}`);
+      if (request !== journeyRequest) return;
+      const name = dayName(ago);
+      $('todayTitle').textContent = `${name} 설치 · 삭제 (${t.day})`;
+      $('todayInstallLabel').textContent = `${name} 설치`;
+      $('todayUninstallLabel').textContent = `${name} 삭제`;
       $('todayInstallN').textContent = t.installs.length;
       $('todayUninstallN').textContent = t.uninstalls.length;
-      $('todayInstalls').innerHTML = todayTable(t.installs, '오늘 설치한 사람이 없습니다.');
-      $('todayUninstalls').innerHTML = todayTable(t.uninstalls, '오늘 삭제한 사람이 없습니다.');
+      $('todayInstalls').innerHTML = todayTable(t.installs, `${name} 설치한 사람이 없습니다.`);
+      $('todayUninstalls').innerHTML = todayTable(t.uninstalls, `${name} 삭제한 사람이 없습니다.`);
       const o = t.owners || {};
       $('ownerNote').textContent = `사장님 계정 ${o.users || 0}개 · PC ${o.installs || 0}대는 기록에서 뺍니다`;
     }
@@ -990,11 +1015,16 @@
     }
 
     async function loadJourney() {
+      const request = ++journeyRequest;
       const panel = document.querySelector('[data-admin-panel="journey"]');
       panel.classList.add('loading');
       try {
+        renderPeriods('daysSeg', journeyPeriod);
         loadToday().catch((err) => showToast(err.message, true));
-        journey = await adminApi(`/api/admin/journey?days=${journeyDays}`);
+        const data = await adminApi(`/api/admin/journey?${periodQuery(journeyPeriod)}`);
+        // 그새 다른 기간을 눌렀으면 버린다
+        if (request !== journeyRequest) return;
+        journey = data;
         renderJourney();
         // 관리자 화면을 쓰는 브라우저는 소개 페이지 방문 숫자에서 뺀다
         try { localStorage.setItem('ssOwner', '1'); } catch (_) {}
@@ -1445,7 +1475,8 @@
     }
 
     /* ───────── AI 비용 ───────── */
-    let aiCostDays = 30;
+    let aiCostPeriod = { days: 30, ago: 0 };
+    let aiCostRequest = 0;
     const won = (n) => {
       const v = Number(n) || 0;
       return `${v < 100 ? v.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('ko-KR')}원`;
@@ -1459,14 +1490,17 @@
       return `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
     }
     async function loadAiCost() {
-      const d = await adminApi(`/api/admin/ai-cost?days=${aiCostDays}`);
+      const request = ++aiCostRequest;
+      renderPeriods('aiCostDaysSeg', aiCostPeriod);
+      const d = await adminApi(`/api/admin/ai-cost?${periodQuery(aiCostPeriod)}`);
+      if (request !== aiCostRequest) return;
       const sub = (r) => `${(r.calls || 0).toLocaleString('ko-KR')}회 · 입력 ${tok(r.promptTokens)} · 출력 ${tok(r.outputTokens)} · 생각 ${tok(r.thoughtTokens)}`;
       $('aiToday').textContent = won(d.today.costKrw);
       $('aiTodaySub').textContent = sub(d.today);
       $('aiMonth').textContent = won(d.month.costKrw);
       $('aiMonthSub').textContent = sub(d.month);
       $('aiTotal').textContent = won(d.total.costKrw);
-      $('aiTotalSub').textContent = `${daysLabel(d.days, '전체')} · ${sub(d.total)}`;
+      $('aiTotalSub').textContent = `${daysLabel(aiCostPeriod, '전체')} · ${sub(d.total)}`;
       const replies = (d.byFeature || []).filter((f) => f.feature === 'reply_review' || f.feature === 'reply_inquiry');
       const rCalls = replies.reduce((a, f) => a + f.calls, 0);
       const rKrw = replies.reduce((a, f) => a + f.costKrw, 0);
@@ -1507,18 +1541,18 @@
 
     /* ───────── 계정별 사용 내역 ───────── */
     let usageUserId = null;
-    let usageDays = 30;
+    let usagePeriod = { days: 30, ago: 0 };
     let usageRequest = 0;
     const count = (n) => Number(n || 0).toLocaleString('ko-KR');
     const usageRow = (r) => `<tr><td>${escapeHtml(formatKst(r.at))}</td><td>${escapeHtml(r.label)}</td><td class="num">${count(r.promptTokens)}</td><td class="num">${count(r.outputTokens)}</td><td class="num">${count(r.thoughtTokens)}</td><td class="num">${won(r.costKrw)}</td><td class="muted">${escapeHtml(r.model)}</td></tr>`;
 
     async function fetchUsage(before) {
-      return adminApi(`/api/admin/ai-cost/users/${usageUserId}?days=${usageDays}${before ? `&before=${before}` : ''}`);
+      return adminApi(`/api/admin/ai-cost/users/${usageUserId}?${periodQuery(usagePeriod)}${before ? `&before=${before}` : ''}`);
     }
 
     async function loadUsage() {
       const request = ++usageRequest;
-      $('usageDaysSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('active', Number(b.dataset.days) === usageDays));
+      renderPeriods('usageDaysSeg', usagePeriod);
       const d = await fetchUsage();
       // 그새 다른 계정이나 기간을 눌렀으면 버린다
       if (request !== usageRequest) return;
@@ -1561,9 +1595,9 @@
       });
     }
 
-    async function openUsage(userId, days) {
+    async function openUsage(userId, period) {
       usageUserId = Number(userId);
-      usageDays = days;
+      usagePeriod = period;
       $('usageTitle').textContent = '불러오는 중…';
       $('usageEmail').textContent = '';
       $('usageBody').innerHTML = '';
@@ -1698,29 +1732,22 @@
     $('aiUserSearch').addEventListener('input', filterAiUsers);
     document.addEventListener('click', (e) => {
       const opener = e.target.closest('[data-usage-user]');
-      if (opener) openUsage(opener.dataset.usageUser, opener.closest('#aiByUser') ? aiCostDays : 30);
+      if (opener) openUsage(opener.dataset.usageUser, opener.closest('#aiByUser') ? aiCostPeriod : { days: 30, ago: 0 });
     });
     $('usageClose').addEventListener('click', () => $('usageDialog').close());
     $('usageDialog').addEventListener('click', (e) => { if (e.target === $('usageDialog')) $('usageDialog').close(); });
-    $('usageDaysSeg').addEventListener('click', (e) => {
-      if (!e.target.dataset.days) return;
-      usageDays = Number(e.target.dataset.days);
+    onPeriod('usageDaysSeg', (period) => {
+      usagePeriod = period;
       loadUsage().catch((err) => showToast(err.message, true));
     });
-    document.querySelectorAll('#aiCostDaysSeg button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        aiCostDays = Number(btn.dataset.days) || 0;
-        document.querySelectorAll('#aiCostDaysSeg button').forEach((b) => b.classList.toggle('active', b === btn));
-        loadAiCost().catch((err) => showToast(err.message, true));
-      });
+    onPeriod('aiCostDaysSeg', (period) => {
+      aiCostPeriod = period;
+      loadAiCost().catch((err) => showToast(err.message, true));
     });
-    document.querySelectorAll('#daysSeg button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        journeyDays = Number(btn.dataset.days) || 0;
-        document.querySelectorAll('#daysSeg button').forEach((b) => b.classList.toggle('active', b === btn));
-        stageFilter = 'all';
-        loadJourney().catch((err) => showToast(err.message, true));
-      });
+    onPeriod('daysSeg', (period) => {
+      journeyPeriod = period;
+      stageFilter = 'all';
+      loadJourney().catch((err) => showToast(err.message, true));
     });
     $('mtTop').addEventListener('click', () => setAdminTab('maint'));
     $('mtSaveBtn').addEventListener('click', () => saveMaintenance(true).catch((err) => showToast(err.message, true)));

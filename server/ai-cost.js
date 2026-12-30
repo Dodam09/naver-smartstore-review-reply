@@ -110,21 +110,31 @@ export function recordAiUsage({ model, usage }) {
 
 const KST = "'+9 hours'";
 
+/** 최근 span일을 ago일 전에서 끝낸 기간 조건 (한국 날짜). span 0이면 전체 */
+function periodSql(span, ago) {
+  const day = `date(created_at, ${KST})`;
+  const back = (n) => `date('now', ${KST}, '-${n} days')`;
+  return span ? `${day} >= ${back(ago + span - 1)} AND ${day} <= ${back(ago)}` : '';
+}
+
+const wholeDays = (v) => (Number(v) > 0 ? Math.min(3650, Math.floor(Number(v))) : 0);
+
 export const USER_CALLS_PAGE = 100;
 
 /**
- * 한 계정의 사용 내역. days: 최근 며칠(0이면 전체), before: 이 기록 번호보다 오래된 것만(더 보기).
+ * 한 계정의 사용 내역. days: 최근 며칠(0이면 전체), ago: 며칠 전에서 끝낼지, before: 이 기록 번호보다 오래된 것만(더 보기).
  * charged 는 사용자의 이용 횟수에서 실제로 빠진 수, calls 는 AI를 부른 수다(재시도 · 실패 포함이라 더 많을 수 있다).
  */
-export function getUserAiUsage({ userId, days = 30, before = null }) {
+export function getUserAiUsage({ userId, days = 30, ago = 0, before = null }) {
   ensureTable();
   const db = getDb();
   const uid = Number(userId);
   const user = db.prepare('SELECT id, email, display_name AS displayName, plan_id AS planId FROM users WHERE id = ?').get(uid);
   if (!user) return null;
   const rate = usdKrw();
-  const span = Number(days) > 0 ? Math.floor(Number(days)) : 0;
-  const where = `WHERE user_id = ?${span ? ` AND date(created_at, ${KST}) >= date('now', ${KST}, '-${span - 1} days')` : ''}`;
+  const span = wholeDays(days);
+  const period = periodSql(span, wholeDays(ago));
+  const where = `WHERE user_id = ?${period ? ` AND ${period}` : ''}`;
   const sums = `COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS promptTokens, COALESCE(SUM(output_tokens),0) AS outputTokens,
     COALESCE(SUM(thought_tokens),0) AS thoughtTokens, COALESCE(SUM(cost_usd),0) AS costUsd`;
   const krw = (row) => ({ ...row, costKrw: Math.round((row.costUsd || 0) * rate * 100) / 100 });
@@ -153,13 +163,14 @@ export function getUserAiUsage({ userId, days = 30, before = null }) {
   };
 }
 
-/** 관리자 화면용 비용 현황. days: 최근 며칠(0이면 전체). */
-export function getAiCostReport({ days = 30 } = {}) {
+/** 관리자 화면용 비용 현황. days: 최근 며칠(0이면 전체), ago: 며칠 전에서 끝낼지(1일 · 1 = 어제 하루). */
+export function getAiCostReport({ days = 30, ago = 0 } = {}) {
   ensureTable();
   const db = getDb();
   const rate = usdKrw();
-  const span = Number(days) > 0 ? Math.floor(Number(days)) : 0;
-  const where = span ? `WHERE date(created_at, ${KST}) >= date('now', ${KST}, '-${span - 1} days')` : '';
+  const span = wholeDays(days);
+  const period = periodSql(span, wholeDays(ago));
+  const where = period ? `WHERE ${period}` : '';
 
   const sumCols = `COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS promptTokens,
     COALESCE(SUM(output_tokens),0) AS outputTokens, COALESCE(SUM(thought_tokens),0) AS thoughtTokens,
