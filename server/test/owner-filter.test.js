@@ -10,7 +10,8 @@ process.env.DB_PATH = path.join(tmp, 'app.db');
 
 const { getDb, markUserInstallGenerated } = await import('../db.js');
 const { recordAnalyticsEvent, recordUninstall, backupAndResetAnalytics } = await import('../analytics.js');
-const { buildJourneyReport, buildTodayInstalls } = await import('../journey.js');
+const { buildJourneyReport } = await import('../journey.js');
+const { buildCalendar } = await import('../calendar.js');
 const { ownerCounts } = await import('../owner-filter.js');
 
 const addUser = (email) =>
@@ -52,8 +53,8 @@ test('backup+reset marks current accounts as owner, then owner PCs/accounts are 
   // 손님은 그대로 기록
   recordAnalyticsEvent({ installId: 'guest-0002', event: 'install' });
   assert.deepEqual(recordUninstall({ installId: 'my-pc-0001' }), { recorded: false });
-  const today = buildTodayInstalls();
-  assert.deepEqual(today.installs.map((x) => x.installId), ['guest-0002']);
+  const cal = buildCalendar();
+  assert.deepEqual(cal.days[cal.today].people.map((p) => p.key), ['i:guest-0002']);
   const j = buildJourneyReport({ days: 0 });
   assert.equal(j.total, 1, 'owner accounts hidden from journey');
 });

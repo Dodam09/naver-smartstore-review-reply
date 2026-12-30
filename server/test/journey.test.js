@@ -83,9 +83,4 @@ test('journey days=1 means today from Korean midnight', () => {
   assert.deepEqual(one.people.map((p) => p.key), ['i:today-after']);
   assert.deepEqual(one.daily, [{ day: '2030-01-10', newPeople: 1, loggedIn: 0, generated: 0 }]);
   assert.equal(buildJourneyReport({ days: 2, now }).total, 2);
-  // 어제 하루: 오늘 온 사람은 빠진다
-  const yesterday = buildJourneyReport({ days: 1, ago: 1, now });
-  assert.deepEqual(yesterday.people.map((p) => p.key), ['i:today-before']);
-  assert.deepEqual(yesterday.daily, [{ day: '2030-01-09', newPeople: 1, loggedIn: 0, generated: 0 }]);
-  assert.equal(buildJourneyReport({ days: 1, ago: 2, now }).total, 0);
 });

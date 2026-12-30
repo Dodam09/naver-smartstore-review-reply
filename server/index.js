@@ -51,7 +51,8 @@ import {
 import { listFeedback, saveFeedback } from './feedback.js';
 import { backupAndResetAnalytics, recordAnalyticsEvent, recordUninstall, setOwnerMark } from './analytics.js';
 import { ownerCounts } from './owner-filter.js';
-import { buildJourneyReport, buildTodayInstalls } from './journey.js';
+import { buildCalendar } from './calendar.js';
+import { buildJourneyReport } from './journey.js';
 import { getLandingReport, recordLandingEvent } from './landing.js';
 import {
   adminActivateSubscription,
@@ -1140,9 +1141,9 @@ app.post('/api/admin/maintenance', requireAdmin, (req, res) => {
   }
 });
 
-app.get('/api/admin/today', requireAdmin, (req, res) => {
+app.get('/api/admin/calendar', requireAdmin, (req, res) => {
   try {
-    res.json({ ok: true, ...buildTodayInstalls({ now: Date.now() - adminAgo(req) * 86400000 }), owners: ownerCounts() });
+    res.json({ ok: true, ...buildCalendar({ month: String(req.query.month || '') }), owners: ownerCounts() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }
@@ -1215,8 +1216,7 @@ app.get('/api/admin/journey', requireAdmin, (req, res) => {
   try {
     const raw = Number(req.query?.days);
     const days = Number.isFinite(raw) && raw > 0 ? Math.min(3650, Math.floor(raw)) : raw === 0 ? 0 : 30;
-    const ago = adminAgo(req);
-    res.json({ ok: true, ...buildJourneyReport({ days, ago }), landing: getLandingReport({ days, ago }) });
+    res.json({ ok: true, ...buildJourneyReport({ days }), landing: getLandingReport({ days }) });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || String(err) });
   }
