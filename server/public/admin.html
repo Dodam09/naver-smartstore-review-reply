@@ -91,6 +91,37 @@
     .usage-dialog .usage-head > div { min-width: 0; max-width: 100%; }
     .periods .seg { max-width: 100%; flex-wrap: wrap; }
 
+    .periods .field { padding: 3px 8px; font-size: 12px; }
+    .periods .field.active { border-color: var(--green); color: var(--ink); font-weight: 600; }
+
+    /* 캘린더 */
+    .cal-nav { display: flex; align-items: center; gap: 8px; }
+    .cal-nav b { min-width: 104px; text-align: center; font-size: 16px; }
+    .cal-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .cal-layout > .card + .card { margin-top: 0; }
+    .cal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+    .cal-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; flex: none; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .cal-week { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); padding-bottom: 4px; }
+    .cal-cell {
+      min-height: 104px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fff;
+      display: flex; flex-direction: column; align-items: stretch; gap: 1px; text-align: left; font-size: 12px; cursor: pointer;
+    }
+    .cal-cell:hover:not(:disabled) { border-color: var(--line-strong); background: #f7f8fa; }
+    .cal-cell:disabled { cursor: default; color: #c3c8d0; background: none; }
+    .cal-cell.selected { border-color: var(--green); background: var(--green-soft); }
+    .cal-date { font-weight: 700; margin-bottom: 2px; }
+    .cal-cell.today .cal-date span { background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: -4px; }
+    .cal-line { display: flex; align-items: center; }
+    .cal-line .cal-name { color: var(--muted); }
+    .cal-line b { margin-left: auto; }
+    .cal-day h2 { margin: 0 0 12px; font-size: 16px; }
+    .cal-list { max-height: 560px; overflow-y: auto; margin-top: 10px; }
+    .cal-person { padding: 10px 0; border-top: 1px solid var(--line); }
+    .cal-person-top { display: flex; justify-content: space-between; gap: 10px; }
+    .cal-person-top > b { overflow-wrap: anywhere; }
+    .cal-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
     .page { max-width: 1240px; margin: 0 auto; padding: 24px; }
     .mt-grid { display: grid; gap: 18px; max-width: 560px; }
     .mt-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
@@ -294,6 +325,8 @@
 
     @media (max-width: 960px) {
       .kpis { grid-template-columns: repeat(2, 1fr); }
+      .cal-layout { grid-template-columns: minmax(0, 1fr); }
+      .cal-list { max-height: none; }
       .stats { grid-template-columns: repeat(3, 1fr); }
       .grid-2 { grid-template-columns: 1fr; }
       .f-row { grid-template-columns: 110px 1fr; }
@@ -303,6 +336,12 @@
       .user-grid { grid-template-columns: 1fr; }
       .appbar-inner { flex-wrap: wrap; }
       .tabs { margin-left: 0; order: 3; width: 100%; overflow-x: auto; }
+    }
+    @media (max-width: 640px) {
+      .cal-layout > .card { padding: 12px; }
+      .cal-grid { gap: 2px; }
+      .cal-cell { min-height: 92px; padding: 4px; }
+      .cal-line .cal-name { display: none; }
     }
     .tabs { max-width: 100%; overflow-x: auto; }
     .badge[hidden] { display: none; }
@@ -340,7 +379,8 @@
       <div class="appbar-inner">
         <div class="brand"><span class="brand-mark">AI</span>스마트스토어 AI <small>관리자</small></div>
         <nav class="tabs" role="tablist">
-          <button class="tab active" type="button" data-admin-tab="journey">사용자 여정</button>
+          <button class="tab active" type="button" data-admin-tab="calendar">캘린더</button>
+          <button class="tab" type="button" data-admin-tab="journey">통계</button>
           <button class="tab" type="button" data-admin-tab="users">계정 · 구독</button>
           <button class="tab" type="button" data-admin-tab="replies">답글 기록</button>
           <button class="tab" type="button" data-admin-tab="feedback">의견</button>
@@ -359,34 +399,37 @@
     </header>
 
     <main class="page">
-      <!-- 사용자 여정 -->
-      <section data-admin-panel="journey">
+      <!-- 캘린더 -->
+      <section data-admin-panel="calendar">
         <div class="page-title">
           <div>
-            <h1>사용자 여정</h1>
+            <h1>캘린더</h1>
+            <p>날짜를 누르면 그날 온 사람과 한 일을 봅니다.</p>
+          </div>
+          <div class="cal-nav">
+            <button type="button" class="btn sm" id="calPrev" aria-label="이전 달">‹</button>
+            <b class="num" id="calMonth"></b>
+            <button type="button" class="btn sm" id="calNext" aria-label="다음 달">›</button>
+            <button type="button" class="btn sm" id="calToday">오늘</button>
+          </div>
+        </div>
+        <div class="cal-layout">
+          <div class="card">
+            <div class="cal-legend" id="calLegend"></div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+          <div class="card cal-day" id="calDay"></div>
+        </div>
+      </section>
+
+      <!-- 통계 (사용자 여정) -->
+      <section data-admin-panel="journey" class="hidden">
+        <div class="page-title">
+          <div>
+            <h1>통계</h1>
             <p>설치부터 결제까지, 사람마다 어디까지 왔고 어디서 멈췄는지 봅니다.</p>
           </div>
           <div class="periods" id="daysSeg"></div>
-        </div>
-
-        <div class="card" id="todayCard" style="margin-bottom:16px;">
-          <div class="card-head">
-            <h2 id="todayTitle">오늘 설치 · 삭제</h2>
-            <span class="hint">한국 시간 0시 기준 · 삭제는 이번 확장 업데이트가 깔린 사람부터 잡힙니다 · <span id="ownerNote"></span></span>
-          </div>
-          <div style="text-align:right;margin-top:-4px;">
-            <button id="resetAnalyticsBtn" class="btn sm danger" type="button">내 계정 등록 + 이력 백업 후 처음부터</button>
-          </div>
-          <div class="grid-2">
-            <div>
-              <div class="kpi-label"><span id="todayInstallLabel">오늘 설치</span> <b class="num" id="todayInstallN">-</b>명</div>
-              <div class="table-wrap" id="todayInstalls"></div>
-            </div>
-            <div>
-              <div class="kpi-label"><span id="todayUninstallLabel">오늘 삭제</span> <b class="num" id="todayUninstallN">-</b>명</div>
-              <div class="table-wrap" id="todayUninstalls"></div>
-            </div>
-          </div>
         </div>
 
         <div class="kpis" id="kpis"></div>
@@ -483,6 +526,12 @@
             <button class="chip" type="button" data-filter="trial">무료로 써 봄</button>
           </div>
           <div id="usersBody" style="margin-top:8px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-head" style="margin-bottom:0;">
+            <span class="hint" id="ownerNote"></span>
+            <button id="resetAnalyticsBtn" class="btn sm danger" type="button">내 계정 등록 + 이력 백업 후 처음부터</button>
+          </div>
         </div>
       </section>
 
@@ -725,42 +774,173 @@
     }
     const pct = (v) => `${Math.round((Number(v) || 0) * 100)}%`;
 
-    /* ───────── 사용자 여정 ───────── */
+    /* ───────── 기간 고르기 ───────── */
 
     // 기간 = { days, ago }: 최근 days일을 ago일 전에서 끝낸다 (1일 · 1 = 어제 하루)
     const periodQuery = (p) => `days=${p.days}&ago=${p.ago}`;
     const samePeriod = (a, b) => a.days === b.days && a.ago === b.ago;
 
-    /** 며칠 전 날짜를 '12/29(화)'로 (한국 시간) */
-    function dayText(ago) {
-      const d = new Date(Date.now() + 9 * 3600000 - ago * 86400000);
-      return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`;
+    /** 한국 날짜 'YYYY-MM-DD' (며칠 전) */
+    const kstDate = (ago = 0) => new Date(Date.now() + 9 * 3600000 - ago * 86400000).toISOString().slice(0, 10);
+    /** '2026-12-29' → '12월 29일 (화)' */
+    function dayText(day) {
+      const d = new Date(`${day}T00:00:00Z`);
+      return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${'일월화수목금토'[d.getUTCDay()]})`;
     }
-    const dayName = (ago) => ['오늘', '어제', '그제'][ago] || dayText(ago);
 
     function daysLabel(p, all) {
       if (!p.days) return all;
       if (p.days > 1) return `최근 ${p.days}일`;
-      return p.ago ? `${dayName(p.ago)} 하루` : '오늘 0시부터';
+      return p.ago ? `${dayText(kstDate(p.ago))} 하루` : '오늘 0시부터';
     }
 
-    /** 기간 단추: 최근 7일은 하루씩, 그 이상은 묶어서 */
-    function renderPeriods(id, current) {
-      const button = (days, ago, text) =>
-        `<button type="button" data-days="${days}" data-ago="${ago}" title="${days === 1 ? dayText(ago) : text}" class="${samePeriod({ days, ago }, current) ? 'active' : ''}">${text}</button>`;
-      $(id).innerHTML = `<div class="seg">${[0, 1, 2, 3, 4, 5, 6].map((n) => button(1, n, dayName(n))).join('')}</div>
-        <div class="seg">${button(7, 0, '7일')}${button(30, 0, '30일')}${button(90, 0, '90일')}${button(0, 0, '전체')}</div>`;
+    /** 기간 단추. oneDay면 '오늘'과 하루를 고르는 작은 달력도 넣는다 */
+    function renderPeriods(id, current, oneDay = false) {
+      const button = (days, text) =>
+        `<button type="button" data-days="${days}" class="${samePeriod({ days, ago: 0 }, current) ? 'active' : ''}">${text}</button>`;
+      const picked = current.days === 1 && current.ago > 0;
+      $(id).innerHTML = `${oneDay ? `<input type="date" class="field ${picked ? 'active' : ''}" aria-label="하루 고르기" title="하루 고르기" max="${kstDate()}" value="${picked ? kstDate(current.ago) : ''}" />` : ''}
+        <div class="seg">${oneDay ? button(1, '오늘') : ''}${button(7, '7일')}${button(30, '30일')}${button(90, '90일')}${button(0, '전체')}</div>`;
     }
 
     function onPeriod(id, pick) {
       $(id).addEventListener('click', (e) => {
         const b = e.target.closest('[data-days]');
-        if (!b) return;
-        const period = { days: Number(b.dataset.days), ago: Number(b.dataset.ago) };
-        renderPeriods(id, period);
-        pick(period);
+        if (b) pick({ days: Number(b.dataset.days), ago: 0 });
+      });
+      $(id).addEventListener('change', (e) => {
+        const ago = Math.round((Date.parse(kstDate()) - Date.parse(e.target.value)) / 86400000);
+        // 연도를 손으로 치는 중이거나 앞날이면 기다린다
+        if (ago >= 0 && ago < 3650) pick({ days: 1, ago });
       });
     }
+
+    /* ───────── 캘린더 ───────── */
+
+    const CAL_ACTS = [
+      { key: 'install', label: '설치', color: '#9aa3af' },
+      { key: 'login', label: '로그인', color: '#2f6fed' },
+      { key: 'generate', label: '답글 생성', color: '#03c75a' },
+      { key: 'paid', label: '결제', color: '#f59e0b' },
+      { key: 'uninstall', label: '삭제', color: '#e5484d' },
+    ];
+    const calDot = (a) => `<i class="cal-dot" style="background:${a.color}"></i>`;
+    let calendar = null;
+    let calMonth = kstDate().slice(0, 7);
+    let calSelected = kstDate();
+    let calFilter = 'all';
+    let calRequest = 0;
+
+    async function loadCalendar() {
+      const request = ++calRequest;
+      $('calGrid').classList.add('loading');
+      try {
+        const data = await adminApi(`/api/admin/calendar?month=${calMonth}`);
+        // 그새 다른 달로 넘겼으면 버린다
+        if (request !== calRequest) return;
+        calendar = data;
+        renderCalendar();
+        const o = data.owners || {};
+        $('ownerNote').textContent = `사장님 계정 ${o.users || 0}개 · PC ${o.installs || 0}대는 기록에서 뺍니다`;
+      } finally {
+        if (request === calRequest) $('calGrid').classList.remove('loading');
+      }
+    }
+
+    function renderCalendar() {
+      const [y, m] = calendar.month.split('-').map(Number);
+      $('calMonth').textContent = `${y}년 ${m}월`;
+      $('calNext').disabled = calendar.month >= calendar.today.slice(0, 7);
+      $('calLegend').innerHTML = CAL_ACTS.map((a) => `<span>${calDot(a)}${a.label}</span>`).join('') + '<span>숫자는 사람 수</span>';
+      const blanks = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const cells = [];
+      for (let d = 1; d <= last; d += 1) {
+        const day = `${calendar.month}-${String(d).padStart(2, '0')}`;
+        const counts = calendar.days[day]?.counts || {};
+        const lines = CAL_ACTS.filter((a) => counts[a.key]);
+        const label = `${dayText(day)} ${lines.map((a) => `${a.label} ${counts[a.key]}명`).join(', ') || '기록 없음'}`;
+        cells.push(`<button type="button" class="cal-cell ${day === calendar.today ? 'today' : ''} ${day === calSelected ? 'selected' : ''}" data-day="${day}" aria-label="${label}" ${day > calendar.today ? 'disabled' : ''}>
+          <span class="cal-date num"><span>${d}</span></span>
+          ${lines.map((a) => `<span class="cal-line">${calDot(a)}<span class="cal-name">${a.label}</span><b class="num">${counts[a.key]}</b></span>`).join('')}</button>`);
+      }
+      $('calGrid').innerHTML = [...'일월화수목금토'].map((w) => `<div class="cal-week">${w}</div>`).join('')
+        + '<span></span>'.repeat(blanks) + cells.join('');
+      renderCalendarDay();
+    }
+
+    /** 그날 한 일 */
+    function calActs(p) {
+      const a = p.acts;
+      const badge = (color, text) => `<span class="badge ${color}">${text}</span>`;
+      return [
+        a.install && badge('gray', '설치'),
+        a.open && badge('gray', '앱 열기'),
+        a.login && badge('blue', '로그인'),
+        a.loginFail && badge('red', `로그인 실패 ${a.loginFail}회`),
+        a.fetch && badge('gray', '가져오기'),
+        a.fetchFail && badge('red', `가져오기 실패 ${a.fetchFail}회`),
+        a.generate && badge('green', `답글 ${a.generate}건`),
+        a.paid && badge('amber', `결제 ${a.paid.toLocaleString()}원${p.refunded ? ' (환불 포함)' : ''}`),
+        a.uninstall && badge('red', '확장 삭제'),
+      ].filter(Boolean).join('');
+    }
+
+    function renderCalendarDay() {
+      if (!calSelected.startsWith(calendar.month)) {
+        $('calDay').innerHTML = '<div class="empty">날짜를 눌러 주세요.</div>';
+        return;
+      }
+      const { counts = {}, people = [] } = calendar.days[calSelected] || {};
+      const visit = calendar.landing[calSelected] || {};
+      const list = calFilter === 'all' ? people : people.filter((p) => p.acts[calFilter]);
+      const chip = (key, label, n) => `<button type="button" class="chip ${calFilter === key ? 'active' : ''}" data-act="${key}">${label}<span class="n">${n}</span></button>`;
+      $('calDay').innerHTML = `
+        <h2>${dayText(calSelected)}</h2>
+        <div class="toolbar">${chip('all', '전체', people.length)}${CAL_ACTS.map((a) => chip(a.key, a.label, counts[a.key] || 0)).join('')}</div>
+        <div class="muted" style="font-size:12px;margin-top:10px;">소개 페이지 방문 ${visit.view || 0} · 영상 재생 ${visit.video_play || 0} · 웹스토어 이동 ${visit.store_click || 0}</div>
+        <div class="cal-list">${list.map((p) => `
+          <div class="cal-person">
+            <div class="cal-person-top"><b>${p.name ? escapeHtml(p.name) : `<span class="muted">로그인 전</span> <span class="mono">${escapeHtml(p.installShort || '-')}</span>`}</b><span class="muted num">${escapeHtml(formatKst(p.at).slice(11))}</span></div>
+            <div class="p-sub">${[p.email !== p.name && p.email, p.providerLabel, p.version && `v${p.version}`].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+            <div class="cal-acts">${calActs(p)}</div>
+          </div>`).join('') || '<div class="empty">해당하는 사람이 없습니다.</div>'}</div>`;
+    }
+
+    function moveCalendar(month) {
+      calMonth = month;
+      return loadCalendar().catch((err) => showToast(err.message, true));
+    }
+    /** 'YYYY-MM'에서 n달 옮긴 달 */
+    const shiftMonth = (month, n) => {
+      const [y, m] = month.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+    };
+
+    $('calPrev').addEventListener('click', () => moveCalendar(shiftMonth(calMonth, -1)));
+    $('calNext').addEventListener('click', () => { if (calMonth < kstDate().slice(0, 7)) moveCalendar(shiftMonth(calMonth, 1)); });
+    $('calToday').addEventListener('click', () => {
+      calSelected = kstDate();
+      moveCalendar(calSelected.slice(0, 7));
+    });
+    $('calGrid').addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-day]');
+      if (!cell || !calendar) return;
+      calSelected = cell.dataset.day;
+      calFilter = 'all';
+      $('calGrid').querySelectorAll('.cal-cell').forEach((c) => c.classList.toggle('selected', c === cell));
+      renderCalendarDay();
+      // 좁은 화면에서는 명단이 아래에 있어 그리로 내려 준다
+      if ($('calDay').getBoundingClientRect().top > $('calGrid').getBoundingClientRect().bottom) $('calDay').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    $('calDay').addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-act]');
+      if (!chip) return;
+      calFilter = chip.dataset.act;
+      renderCalendarDay();
+    });
+
+    /* ───────── 통계 (사용자 여정) ───────── */
 
     function renderKpis() {
       const f = journey.funnel;
@@ -977,41 +1157,12 @@
       renderPeople();
     }
 
-    function todayTable(rows, emptyText) {
-      if (!rows.length) return `<p class="muted" style="font-size:13px;margin:8px 0;">${emptyText}</p>`;
-      return `<table><thead><tr><th>설치 ID</th><th>로그인</th><th>버전</th><th>시각</th></tr></thead><tbody>${rows.map((r) => `
-        <tr>
-          <td class="num" title="${escapeHtml(r.installId)}">${escapeHtml(r.installShort)}</td>
-          <td>${r.loggedIn ? `✅ ${escapeHtml(r.email || r.displayName || '로그인함')}` : '<span class="muted">안 함</span>'}</td>
-          <td class="num">${escapeHtml(r.version || '-')}</td>
-          <td class="num">${escapeHtml(formatKst(r.at).slice(11))}</td>
-        </tr>`).join('')}</tbody></table>`;
-    }
-
-    async function loadToday() {
-      // 하루를 골랐으면 그날, 여러 날이면 오늘
-      const ago = journeyPeriod.days === 1 ? journeyPeriod.ago : 0;
-      const request = journeyRequest;
-      const t = await adminApi(`/api/admin/today?ago=${ago}`);
-      if (request !== journeyRequest) return;
-      const name = dayName(ago);
-      $('todayTitle').textContent = `${name} 설치 · 삭제 (${t.day})`;
-      $('todayInstallLabel').textContent = `${name} 설치`;
-      $('todayUninstallLabel').textContent = `${name} 삭제`;
-      $('todayInstallN').textContent = t.installs.length;
-      $('todayUninstallN').textContent = t.uninstalls.length;
-      $('todayInstalls').innerHTML = todayTable(t.installs, `${name} 설치한 사람이 없습니다.`);
-      $('todayUninstalls').innerHTML = todayTable(t.uninstalls, `${name} 삭제한 사람이 없습니다.`);
-      const o = t.owners || {};
-      $('ownerNote').textContent = `사장님 계정 ${o.users || 0}개 · PC ${o.installs || 0}대는 기록에서 뺍니다`;
-    }
-
     async function resetAnalytics() {
       const ok = confirm('지금 있는 계정을 모두 사장님 계정으로 등록하고, 이력(설치·앱 열기·로그인 시도 등)을 백업한 뒤 비웁니다.' + String.fromCharCode(10) + '계정·결제·답글 기록은 그대로입니다.' + String.fromCharCode(10) + '진행할까요?');
       if (!ok) return;
       const r = await adminApi('/api/admin/analytics/reset', { method: 'POST', body: { confirm: 'RESET' } });
       showToast(`백업 완료(${r.backupFile}) · 이력 ${r.events}건을 비웠습니다.`);
-      await loadJourney();
+      await Promise.all([loadJourney(), loadCalendar()]);
     }
 
     async function loadJourney() {
@@ -1020,8 +1171,7 @@
       panel.classList.add('loading');
       try {
         renderPeriods('daysSeg', journeyPeriod);
-        loadToday().catch((err) => showToast(err.message, true));
-        const data = await adminApi(`/api/admin/journey?${periodQuery(journeyPeriod)}`);
+        const data = await adminApi(`/api/admin/journey?days=${journeyPeriod.days}`);
         // 그새 다른 기간을 눌렀으면 버린다
         if (request !== journeyRequest) return;
         journey = data;
@@ -1039,7 +1189,7 @@
       try {
         await adminApi('/api/admin/owners', { method: 'POST', body: { ...body, on } });
         showToast(on ? '내 기록으로 표시했습니다.' : '다시 손님 기록으로 되돌렸습니다.');
-        await Promise.all([loadJourney(), loadDashboard()]);
+        await Promise.all([loadJourney(), loadCalendar(), loadDashboard()]);
       } catch (err) {
         showToast(err.message, true);
       }
@@ -1491,7 +1641,7 @@
     }
     async function loadAiCost() {
       const request = ++aiCostRequest;
-      renderPeriods('aiCostDaysSeg', aiCostPeriod);
+      renderPeriods('aiCostDaysSeg', aiCostPeriod, true);
       const d = await adminApi(`/api/admin/ai-cost?${periodQuery(aiCostPeriod)}`);
       if (request !== aiCostRequest) return;
       const sub = (r) => `${(r.calls || 0).toLocaleString('ko-KR')}회 · 입력 ${tok(r.promptTokens)} · 출력 ${tok(r.outputTokens)} · 생각 ${tok(r.thoughtTokens)}`;
@@ -1552,7 +1702,7 @@
 
     async function loadUsage() {
       const request = ++usageRequest;
-      renderPeriods('usageDaysSeg', usagePeriod);
+      renderPeriods('usageDaysSeg', usagePeriod, true);
       const d = await fetchUsage();
       // 그새 다른 계정이나 기간을 눌렀으면 버린다
       if (request !== usageRequest) return;
@@ -1668,7 +1818,7 @@
     }
 
     async function loadAll() {
-      await Promise.all([loadDashboard(), loadJourney(), loadAiCost(), loadMaintenance(), loadFeedback(), loadSupport()]);
+      await Promise.all([loadDashboard(), loadCalendar(), loadJourney(), loadAiCost(), loadMaintenance(), loadFeedback(), loadSupport()]);
       $('updatedAt').textContent = `${formatKst(new Date().toISOString()).slice(11)} 기준`;
     }
 
@@ -1706,8 +1856,8 @@
     }
 
     function setAdminTab(name) {
-      const tabs = ['journey', 'users', 'replies', 'feedback', 'support', 'orders', 'aicost', 'maint'];
-      const next = tabs.includes(name) ? name : 'journey';
+      const tabs = ['calendar', 'journey', 'users', 'replies', 'feedback', 'support', 'orders', 'aicost', 'maint'];
+      const next = tabs.includes(name) ? name : 'calendar';
       document.querySelectorAll('[data-admin-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.adminTab === next));
       document.querySelectorAll('[data-admin-panel]').forEach((panel) => panel.classList.toggle('hidden', panel.dataset.adminPanel !== next));
       try { sessionStorage.setItem('smartstoreAdminTab', next); } catch (_) {}
@@ -1772,7 +1922,7 @@
     document.querySelectorAll('#reasonSeg button').forEach((btn) => {
       btn.addEventListener('click', () => { reasonKind = btn.dataset.reason; renderReasons(); });
     });
-    try { setAdminTab(sessionStorage.getItem('smartstoreAdminTab') || 'journey'); } catch (_) { setAdminTab('journey'); }
+    try { setAdminTab(sessionStorage.getItem('smartstoreAdminTab') || 'calendar'); } catch (_) { setAdminTab('calendar'); }
 
     setInterval(() => { if (getSecret()) loadMaintenance().catch(() => {}); }, 60000);
 

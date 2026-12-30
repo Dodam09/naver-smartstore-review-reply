@@ -73,7 +73,7 @@ const EVENT_LABEL = {
   uninstall: '확장 삭제',
 };
 
-const PROVIDER_LABEL = { kakao: '카카오', google: '구글', naver: '네이버', email: '이메일' };
+export const PROVIDER_LABEL = { kakao: '카카오', google: '구글', naver: '네이버', email: '이메일' };
 
 /** SQLite 'YYYY-MM-DD HH:MM:SS'(UTC) → ms */
 export function sqlTimeMs(value) {
@@ -116,11 +116,10 @@ function bump(map, key, extra) {
 }
 
 /**
- * @param {{ days?: number|null, ago?: number, now?: number }} options
+ * @param {{ days?: number|null, now?: number }} options
  *   days: 처음 본 날이 최근 N일(한국 날짜, 오늘 포함) 안인 사람만 (null/0 = 전체)
- *   ago: 그 기간을 며칠 전에서 끝낼지 (days 1 · ago 1 = 어제 하루)
  */
-export function buildJourneyReport({ days = 30, ago = 0, now = Date.now() } = {}) {
+export function buildJourneyReport({ days = 30, now = Date.now() } = {}) {
   const db = getDb();
   const installsAll = db
     .prepare('SELECT install_id, user_id, extension_version, first_seen_at, last_seen_at FROM analytics_installs')
@@ -269,10 +268,8 @@ export function buildJourneyReport({ days = 30, ago = 0, now = Date.now() } = {}
   }
 
   // 한국 날짜로 센다: 1일 = 오늘 0시부터, 7일 = 오늘을 넣어 7일
-  const endMs = now - (days ? ago : 0) * 86400000;
-  const sinceMs = days ? Date.parse(`${kstDay(endMs - (days - 1) * 86400000)}T00:00:00+09:00`) : -Infinity;
-  const untilMs = days && ago ? Date.parse(`${kstDay(endMs)}T00:00:00+09:00`) + 86400000 : Infinity;
-  const list = [...people.values()].filter((p) => p.stageIdx >= 0 && p.firstMs >= sinceMs && p.firstMs < untilMs);
+  const sinceMs = days ? Date.parse(`${kstDay(now - (days - 1) * 86400000)}T00:00:00+09:00`) : -Infinity;
+  const list = [...people.values()].filter((p) => p.stageIdx >= 0 && p.firstMs >= sinceMs);
 
   // 퍼널: 그 단계까지 온 사람(누적)
   const reached = JOURNEY_STAGES.map(() => 0);
@@ -330,8 +327,7 @@ export function buildJourneyReport({ days = 30, ago = 0, now = Date.now() } = {}
   const trendDays = Math.min(days || 30, 60);
   const daily = new Map();
   for (let i = trendDays - 1; i >= 0; i -= 1) {
-    const day = kstDay(endMs - i * 86400000);
-    daily.set(day, { day, newPeople: 0, loggedIn: 0, generated: 0 });
+    daily.set(kstDay(now - i * 86400000), { day: kstDay(now - i * 86400000), newPeople: 0, loggedIn: 0, generated: 0 });
   }
   for (const p of list) {
     const d = daily.get(kstDay(p.firstMs));
@@ -380,7 +376,6 @@ export function buildJourneyReport({ days = 30, ago = 0, now = Date.now() } = {}
 
   return {
     days: days || null,
-    ago: days ? ago : 0,
     generatedAt: new Date(now).toISOString(),
     total,
     stages: JOURNEY_STAGES,
@@ -396,58 +391,4 @@ export function buildJourneyReport({ days = 30, ago = 0, now = Date.now() } = {}
     daily: [...daily.values()],
     people: rows,
   };
-}
-
-/** 한국 시간 '오늘' 0시~내일 0시를 SQLite UTC 문자열로 */
-export function kstTodayRange(now = Date.now()) {
-  const day = kstDay(now);
-  const startMs = Date.parse(`${day}T00:00:00+09:00`);
-  const toSql = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
-  return { day, start: toSql(startMs), end: toSql(startMs + 86400000) };
-}
-
-/**
- * 오늘(한국 시간) 설치한 사람 · 확장을 삭제한 사람 (now에 지난 시각을 주면 그날)
- * - 설치: 'install' 이벤트, 또는 오늘 처음 본 설치 ID(옛 버전은 install 이벤트가 없음)
- * - 삭제: 'uninstall' 이벤트 (크롬이 삭제할 때 여는 주소로 기록)
- */
-export function buildTodayInstalls({ now = Date.now() } = {}) {
-  const db = getDb();
-  const { day, start, end } = kstTodayRange(now);
-  const rowsFor = (sql) =>
-    db
-      .prepare(sql)
-      .all(start, end)
-      .filter((r) => !isOwnerInstall(r.install_id) && !isOwnerUser(r.user_id))
-      .map((r) => ({
-        installId: r.install_id,
-        installShort: String(r.install_id || '').slice(0, 8),
-        loggedIn: !!r.user_id,
-        email: r.email || null,
-        displayName: r.display_name || null,
-        version: r.extension_version || null,
-        at: r.at,
-      }));
-
-  const installs = rowsFor(
-    `SELECT i.install_id, i.user_id, i.extension_version, u.email, u.display_name,
-            COALESCE(
-              (SELECT MIN(e.created_at) FROM analytics_events e WHERE e.install_id = i.install_id AND e.event = 'install'),
-              i.first_seen_at
-            ) AS at
-     FROM analytics_installs i
-     LEFT JOIN users u ON u.id = i.user_id
-     WHERE at >= ? AND at < ?
-     ORDER BY at DESC`
-  );
-  const uninstalls = rowsFor(
-    `SELECT i.install_id, i.user_id, i.extension_version, u.email, u.display_name, MAX(e.created_at) AS at
-     FROM analytics_events e
-     JOIN analytics_installs i ON i.install_id = e.install_id
-     LEFT JOIN users u ON u.id = i.user_id
-     WHERE e.event = 'uninstall' AND e.created_at >= ? AND e.created_at < ?
-     GROUP BY i.install_id
-     ORDER BY at DESC`
-  );
-  return { day, installs, uninstalls };
 }
